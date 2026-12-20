@@ -55,6 +55,10 @@ func sameGeoIPSettings(a, b config.Config) bool {
 func (s *Server) applyHotSettings(saved config.Config) {
 	effective := s.effectiveSettings()
 	changed := false
+	if effective.SelfTrackingSiteID != saved.SelfTrackingSiteID {
+		effective.SelfTrackingSiteID = saved.SelfTrackingSiteID
+		changed = true
+	}
 	if config.BasePath(effective.BaseURL) == config.BasePath(saved.BaseURL) && effective.BaseURL != saved.BaseURL {
 		effective.BaseURL = saved.BaseURL
 		changed = true

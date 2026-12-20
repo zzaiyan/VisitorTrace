@@ -1836,10 +1836,15 @@ func TestPublicAnalyticsHidesSensitiveFields(t *testing.T) {
 	if strings.Contains(body, "/private-page-path") {
 		t.Fatal("Public Analytics exposed a page path")
 	}
-	if !strings.Contains(body, "Firefox") || !strings.Contains(body, "Wuhan") || !strings.Contains(body, "Countries or regions") {
+	for _, hidden := range []string{"Firefox", "Linux", "/admin/sites/", "Admin Console", "operating_systems", "browsers", "range=custom", "data-public-tracker"} {
+		if strings.Contains(body, hidden) {
+			t.Errorf("public overview exposed %q", hidden)
+		}
+	}
+	if !strings.Contains(body, "Wuhan") || !strings.Contains(body, "Countries or regions") {
 		t.Fatalf("Public Analytics is missing aggregate data: %q", body)
 	}
-	if !strings.Contains(body, `/assets/analytics.js`) || !strings.Contains(body, `"date"`) || !strings.Contains(body, `analytics-map.svg?`) || !strings.Contains(body, `data-map-controls`) || !strings.Contains(body, `Reset map position and zoom`) || !strings.Contains(body, `href="/admin/sites/`+site.ID+`"`) || !strings.Contains(body, "Admin Console") {
+	if !strings.Contains(body, `/assets/analytics.js`) || !strings.Contains(body, `"date"`) || !strings.Contains(body, `analytics-map.svg?`) || !strings.Contains(body, `data-map-controls`) || !strings.Contains(body, `Reset map position and zoom`) || !strings.Contains(body, "Visitor Overview") {
 		t.Fatalf("Public Analytics enhancement or range map fallback is missing: %q", body)
 	}
 	japaneseRequest := httptest.NewRecorder()
@@ -1918,9 +1923,7 @@ func TestPublicAnalyticsMapHonorsDateRange(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	location, _ := time.LoadLocation(site.Timezone)
-	today := now.In(location).Format(time.DateOnly)
-	request := httptest.NewRequest(http.MethodGet, "/public/"+site.ID+"/analytics-map.svg?start="+today+"&end="+today, nil)
+	request := httptest.NewRequest(http.MethodGet, "/public/"+site.ID+"/analytics-map.svg?range=30d", nil)
 	response := httptest.NewRecorder()
 	app.Handler().ServeHTTP(response, request)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "Wuhan") || strings.Contains(response.Body.String(), "Paris") {

@@ -6,7 +6,7 @@
 
 ## 设计边界
 
-VisitorTrace 是一个单进程 Go 服务。运行时使用一个可执行文件和 SQLite 数据库，定位可选用本地 MMDB、xdb 或在线服务，不需要 Node.js、Redis、消息队列或独立任务服务。Admin Console 和 Public Analytics 使用服务端渲染，浏览器资源嵌入可执行文件。
+VisitorTrace 是一个单进程 Go 服务。运行时使用一个可执行文件和 SQLite 数据库，定位可选用本地 MMDB、xdb 或在线服务，不需要 Node.js、Redis、消息队列或独立任务服务。Admin Console 和 访客概览 使用服务端渲染，浏览器资源嵌入可执行文件。
 
 主要包职责：
 
@@ -92,9 +92,9 @@ JavaScript 采集请求先从已经通过 `Allowed Origin` 校验的 `Origin` �
 
 手动刷新明细地理信息作为后台任务运行。Store 先读取保留期内的唯一 IP 并完成定位，此时不持有写锁，在线服务较慢也不会阻止新 Pageview 采集。定位完成后，在一个 SQLite 事务中分批更新记录，并重建仍至少包含一条明细的 Site 本地日期上的国家、地区和城市聚合；定位期间新增的记录也会在事务开始前纳入。UV 按每条记录日期当时生效的合并规则和已保存的 hostname 作用域重算。没有保留明细的日期及所有非地理聚合保持不变。已有访客登记不会删除，同时会补充仍处于有效窗口内、由明细重建出的地理访客登记，避免后续采集重复计数。格式无效的已保存 IP 保留旧地理信息；有效但当前未命中的地址会清空地理信息。HTTP 层通过管理员状态接口报告内存中的任务进度，阻止并发刷新，并且仅在事务提交后清除该 Site 的地图缓存。
 
-公开和后台聚合查询共用 Site 本地日期边界。公开查询必须先检查发布状态，且不读取 Path 维度；后台查询要求管理员认证，可在 Site 未公开时读取 Path 聚合。Site 详情页通过 `AdminMapData` 读取全部历史地图，不依赖公开状态，并且只向浏览器发送地图点位与标签。分析前端可分别初始化趋势图和地图，因此该仅地图视图与 Public Analytics 复用同一套 ECharts 实现。前端 JSON 只来自服务端已经完成授权的数据，不包含逐条记录、原始 IP 或 Visitor Digest。
+公开与后台聚合均按站点本地日期计算。公开查询先检查发布状态，仅返回摘要、地理信息与趋势。路径、域名、浏览器、操作系统和上期比较只在管理员登录后读取。
 
-Hostname 聚合不属于敏感数据，Public Analytics 和 Admin Analytics 都会展示。管理员访问明细筛选和 CSV 导出包含已保存的 hostname；聚合导出支持 `hostname` 维度。
+Schema 13 为站点增加可选的 `public_home_url`，默认留空。升级前先备份，旧版无法直接读取升级后的数据库。自统计使用服务配置 `self_tracking_site_id`，缺省或设为 `auto` 时自动创建私有站点，显式空字符串表示关闭。数据库通过 `service_meta` 记住自动创建的目标。公开页面通过 `web/self-tracking.js` 复用手动模式 Tracker，按顶层页面路径去重。
 
 `serve` 启动一个轻量级维护循环，启动时和每小时调用同一套清理逻辑。`visitortrace maintenance` 为人工诊断和外部调度提供等价入口。每个删除事务限制批量大小；`operation_status` 保存最近一次维护状态，供运行状态页面读取。设置 `retention_unlimited` 的 Site 只跳过 Pageview Record 删除，已经结束的访客登记仍会清理，全局管理员 Session 清理也始终执行。
 
@@ -116,7 +116,7 @@ Pageview Record 列表使用 `(occurred_at, id)` 复合游标，查询顺序由�
 
 Public Map 的有效 Options `CacheKey` 与 Site ID 组成缓存键。内存 LRU 的 TTL 为 5 分钟，每个 Site 最多 256 个变体，全局 SVG body 最多 32 MiB；同键 miss 通过进程内 flight 合并。Map Preset 更新、Site 清空和删除会递增 Site 缓存代次，避免正在渲染的旧结果在失效后重新写回。
 
-SVG Renderer 在 `<defs>` 中只保存一次底图路径，再通过 `<use>` 放置白令海峡接缝两侧的副本；裁剪后的 `visitortrace-map-content` 同时包含底图和 `visitortrace-marker-layer`，并与标题、统计栏隔离。城市点位保留供 SVG 单独打开时使用的原生 `<title>`，同时增加经过转义的城市、国家、PV、UV 属性供交互层读取。`GET /embed/widget?site_id=...` 把该 SVG 内联到可缓存、兼容 sandbox 且不依赖外部运行库的 HTML 文档中，提供指针、焦点和触屏点位详情、公开分析跳转，并通过 `postMessage` 向父页面报告已校验的预设尺寸；其中有意不提供平移、缩放、Reset 或地图控件注册表。Frame Renderer 会为正式 Widget 和管理员预览统一生成 Public Analytics 路由；原生锚点拖放被禁用，移动阈值只负责取消随后产生的点击，不使用指针捕获或地图变换。该 Frame 不采集 Pageview；`widget.js` 负责从父页面采集 hostname/path 并挂载懒加载 iframe，而分离式 `tracker.js` 与 `map.js` 分别承担这两个职责。两种显示 Loader 都只接受来自自身 iframe `contentWindow` 的尺寸消息。
+SVG Renderer 在 `<defs>` 中只保存一次底图路径，再通过 `<use>` 放置白令海峡接缝两侧的副本；裁剪后的 `visitortrace-map-content` 同时包含底图和 `visitortrace-marker-layer`，并与标题、统计栏隔离。城市点位保留供 SVG 单独打开时使用的原生 `<title>`，同时增加经过转义的城市、国家、PV、UV 属性供交互层读取。`GET /embed/widget?site_id=...` 把该 SVG 内联到可缓存、兼容 sandbox 且不依赖外部运行库的 HTML 文档中，提供指针、焦点和触屏点位详情、公开分析跳转，并通过 `postMessage` 向父页面报告已校验的预设尺寸；其中有意不提供平移、缩放、Reset 或地图控件注册表。Frame Renderer 会为正式 Widget 和管理员预览统一生成 访客概览 路由；原生锚点拖放被禁用，移动阈值只负责取消随后产生的点击，不使用指针捕获或地图变换。该 Frame 不采集 Pageview；`widget.js` 负责从父页面采集 hostname/path 并挂载懒加载 iframe，而分离式 `tracker.js` 与 `map.js` 分别承担这两个职责。两种显示 Loader 都只接受来自自身 iframe `contentWindow` 的尺寸消息。
 
 Widget 之外的 ECharts 分析地图暴露 `element.visitorTraceMapControls`，触发可冒泡的 `visitortrace:map-controls-ready` 事件，并以内置 Reset 作为该扩展契约的第一个使用者；轻量 iframe Widget 不开放这一接口。管理员专用 `/admin/sites/{siteID}/preset-preview` 端点基于 `AdminMapData` 渲染同一 Widget 文档，使私有 Site 也能实时预览，同时不放宽公开发布校验。
 
@@ -151,15 +151,15 @@ Release 工作流只把公钥嵌入正式二进制。私钥仅暴露给受 Envir
 
 ```sh
 make build \
-  VERSION=0.5.0 \
+  VERSION=0.6.0 \
   UPDATE_PUBLIC_KEY="BASE64_RAW_ED25519_PUBLIC_KEY"
 ```
 
 发布使用语义化版本标签。确认 `main` 的 CI 通过后创建并推送标签：
 
 ```sh
-git tag -a v0.5.0 -m "VisitorTrace v0.5.0"
-git push origin v0.5.0
+git tag -a v0.6.0 -m "VisitorTrace v0.6.0"
+git push origin v0.6.0
 ```
 
 `.github/workflows/release.yml` 会重新执行测试，使用 `CGO_ENABLED=0` 构建 `visitortrace-<版本>-linux-amd64` 和 `visitortrace-<版本>-linux-arm64`，并将版本、Commit、构建时间、数据库 Schema 和公钥嵌入二进制。工作流从实际文件生成 SHA-256、大小和更新清单，再用最终公钥验签。每个 Release 还会包含未经修改的 GPL 文本和由同一标签 Commit 生成的源码归档，所有文件都纳入 `checksums.txt`。验证完成的文件先上传到草稿 Release，全部成功后才公开；任务重跑可以刷新同一草稿，不能覆盖已经发布的版本。含 `-` 的 SemVer 标签会发布为 prerelease，不会替换稳定版 `releases/latest`。
@@ -168,10 +168,10 @@ git push origin v0.5.0
 
 ```sh
 go run ./tools/release-manifest generate \
-  --version 0.5.0 \
+  --version 0.6.0 \
   --published-at 2026-12-20T00:00:00Z \
-  --asset linux-amd64=dist/visitortrace-0.5.0-linux-amd64 \
-  --asset linux-arm64=dist/visitortrace-0.5.0-linux-arm64 \
+  --asset linux-amd64=dist/visitortrace-0.6.0-linux-amd64 \
+  --asset linux-arm64=dist/visitortrace-0.6.0-linux-arm64 \
   --output manifest.unsigned.json
 
 go run ./tools/release-manifest sign \

@@ -92,7 +92,8 @@
 }
 .status.live,
 .status.success {
-  color: var(--mint);
+  color: var(--info);
+  background: var(--info-tint);
 }
 .status.public {
   color: var(--accent-strong);
@@ -235,16 +236,16 @@
   background: var(--tint);
 }
 .metric-strip > div:nth-child(2) .icon {
-  color: #087f73;
-  background: #dbf8f0;
+  color: #a7520b;
+  background: #fff1d9;
 }
 .metric-strip > div:nth-child(3) .icon {
-  color: #2865c6;
-  background: #e5efff;
+  color: var(--info);
+  background: var(--info-tint);
 }
 .metric-strip > div:nth-child(4) .icon {
-  color: #b25d10;
-  background: #fff1d9;
+  color: #7141bb;
+  background: #f3eaff;
 }
 .metric-strip span {
   display: block;

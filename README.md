@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zzaiyan/VisitorTrace?display_name=tag&sort=semver&color=5146d8)](https://github.com/zzaiyan/VisitorTrace/releases)
-[![Go](https://img.shields.io/badge/Go-1.25%2B-087f73?logo=go&logoColor=white)](./go.mod)
+[![Go](https://img.shields.io/badge/Go-1.25%2B-2459aa?logo=go&logoColor=white)](./go.mod)
 [![License](https://img.shields.io/badge/license-GPL--3.0-42516e)](./LICENSE)
 
 **English** · [简体中文](./README.zh-CN.md) · [Quick start](#quick-start) · [Embed](#embed) · [Deployment](./docs/deployment.md) · [User guide](./docs/user-guide.md)
@@ -18,8 +18,8 @@
 Add an interactive map to your footer or keep your traffic reports private. VisitorTrace runs on your server. You choose the geolocation providers, how long to keep individual records, and which sites share their statistics.
 
 <p align="center">
-  <img src="./docs/images/analytics-en.png" width="100%" alt="Public analytics showing visitor locations and a pageview trend for the same date range">
-  <br><sub>Public analytics with simulated traffic. Screenshots show the source tree and may differ from the latest release.</sub>
+  <img src="./docs/images/analytics-en.png" width="100%" alt="Visitor Overview with summary counts and a world map">
+  <br><sub>Visitor Overview with simulated traffic. Screenshots show the source tree and may differ from the latest release.</sub>
 </p>
 
 ## What you can do
@@ -41,7 +41,7 @@ cd VisitorTrace
 ./tools/preview-demo.sh
 ```
 
-Open the [local console](http://127.0.0.1:8790/admin/login) with the demo password `VisitorTrace2026`. The terminal prints the public analytics and map URLs. Press `Ctrl+C` to stop the service and remove its temporary database.
+Open the [local console](http://127.0.0.1:8790/admin/login) with the demo password `VisitorTrace2026`. The terminal prints the visitor overview and map URLs. Press `Ctrl+C` to stop the service and remove its temporary database.
 
 > The demo includes simulated coordinates. You can explore the map even if the console reports missing GeoIP data or backups. Keep the demo bound to loopback.
 
@@ -69,6 +69,8 @@ For example, track every page and show a map on your About page. Replace the hos
 ```
 
 For the combined widget, load `widget.js` on its own. Image tracking depends on a valid Referer and may be affected by caches or image proxies. Using a router? See [client-side navigation](./docs/user-guide.md#client-side-navigation).
+
+Visitors explore the map in **Visitor Overview**. Site owners compare periods, inspect records, and export totals in **Traffic Analytics**. [Overview tracking](./docs/user-guide.md#counting-visits-to-your-public-overviews) is on by default and uses a separate private site. You can turn it off in the console.
 
 ## Data and visibility
 

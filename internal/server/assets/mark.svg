@@ -9,6 +9,6 @@
   <rect width="64" height="64" rx="17" fill="url(#tile)"/>
   <path d="M10 18h7c3 0 5 1.5 6.3 4.6L30 38L24 44L14.7 25z" fill="url(#tail)"/>
   <path d="M22 43L35.8 13H46L31.4 47c-2 4.8-7 4.8-9 0L18 37c1.5 2.7 4 3 6 1Z" fill="white"/>
-  <path d="M40 36a7 7 0 1 1 14 0c0 4.8-7 12.5-7 12.5S40 40.8 40 36Z" fill="#63ffdb"/>
+  <path d="M40 36a7 7 0 1 1 14 0c0 4.8-7 12.5-7 12.5S40 40.8 40 36Z" fill="#ffd079"/>
   <circle cx="47" cy="36" r="2.6" fill="#493fdc"/>
 </svg>

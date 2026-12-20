@@ -4,6 +4,16 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.6.0 - 2026-12-20
+
+**Upgrade** — Back up first. Schema 13 adds an optional public website link. A rollback to Schema 12 requires the matching pre-upgrade database. To opt out before first startup, set `"self_tracking_site_id": ""` in the new version’s configuration.
+
+- Visitor Overview now opens on an all-time map with country and city rankings. Administrators can add a return link to a website on an allowed origin. Browser, OS, hostname and path breakdowns stay in the console.
+- Traffic Analytics compares equal-length periods and links rankings to retained records for the same local dates. Export daily totals for a selected dimension and date range.
+- Overview tracking is **on by default** on new installs and upgrades. The first start creates a separate private VisitorTrace site. Change the destination or turn it off in Administrator Settings → Service configuration. An explicit opt-out persists across restarts.
+- Only top-level overview visits and full reloads count. Embedded maps, language changes, date filters and admin pages are excluded. The tracking site uses normal visitor identifiers, raw IP retention and location settings.
+- Updated the console palette and bilingual documentation. Public reports offer 30 days, 90 days and all history. Old weekly links still work. For fallback SVGs, replace start/end queries with a range preset.
+
 ## 0.5.0 - 2026-12-20
 
 - Explore traffic from the redesigned dashboard. Switch between pageviews and visitors, jump to a site's records, and open a section directly from a bookmark. The console and public reports have new desktop and mobile layouts.

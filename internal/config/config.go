@@ -43,7 +43,11 @@ func GeoIPPresetFromProvider(provider string) string {
 	}
 }
 
+// AutoTracking is used when the setting is absent. An explicit empty ID means off.
+const AutoTracking = "auto"
+
 type Config struct {
+	SelfTrackingSiteID   string                         `json:"self_tracking_site_id"`
 	Version              int                            `json:"version"`
 	DataDir              string                         `json:"data_dir"`
 	DatabasePath         string                         `json:"database_path"`
@@ -91,16 +95,17 @@ func DefaultDataDir() string {
 func Default(dataDir string) Config {
 	profile, _ := geoip.UpdateProfileForProvider(string(geoip.ProviderDBIP))
 	return Config{
-		Version:           CurrentVersion,
-		DataDir:           dataDir,
-		DatabasePath:      filepath.Join(dataDir, "visitortrace.sqlite3"),
-		GeoIPPath:         filepath.Join(dataDir, "geoip.mmdb"),
-		GeoIPProvider:     string(geoip.ProviderDBIP),
-		GeoIPUpdate:       "automatic",
-		GeoIPUpdateURL:    profile.URL,
-		BackupDir:         filepath.Join(dataDir, "backups"),
-		UpdateManifestURL: "https://github.com/zzaiyan/VisitorTrace/releases/latest/download/manifest.json",
-		Listen:            "127.0.0.1:8790",
+		SelfTrackingSiteID: AutoTracking,
+		Version:            CurrentVersion,
+		DataDir:            dataDir,
+		DatabasePath:       filepath.Join(dataDir, "visitortrace.sqlite3"),
+		GeoIPPath:          filepath.Join(dataDir, "geoip.mmdb"),
+		GeoIPProvider:      string(geoip.ProviderDBIP),
+		GeoIPUpdate:        "automatic",
+		GeoIPUpdateURL:     profile.URL,
+		BackupDir:          filepath.Join(dataDir, "backups"),
+		UpdateManifestURL:  "https://github.com/zzaiyan/VisitorTrace/releases/latest/download/manifest.json",
+		Listen:             "127.0.0.1:8790",
 	}
 }
 
@@ -116,7 +121,7 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("read config: %w", err)
 	}
-	var cfg Config
+	cfg := Config{SelfTrackingSiteID: AutoTracking}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&cfg); err != nil {

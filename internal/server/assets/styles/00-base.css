@@ -7,7 +7,13 @@
   --accent: #5146d8;
   --accent-strong: #3932a5;
   --tint: #eeedff;
-  --mint: #087f73;
+  --info: #2459aa;
+  --info-tint: #e5efff;
+  --border-strong: #ccd4e6;
+  --inset: #eef1f8;
+  --night: #11152e;
+  --night-line: #343b61;
+  --night-muted: #bbc3e3;
   --yellow: #c08b29;
   --danger: #b33243;
   --shadow: 0 2px 4px rgb(29 37 73 / 3%), 0 6px 18px rgb(29 37 73 / 2%);

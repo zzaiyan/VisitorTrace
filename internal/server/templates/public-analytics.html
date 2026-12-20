@@ -1,28 +1,57 @@
 {{define "content"}}
 <header class="public-header">
   <a class="brand" href="{{appPath (printf "/public/%s/analytics" .Site.ID)}}">{{template "brand" .}}</a>
-  <div class="public-header-meta"><a class="button ghost public-admin-link" href="{{appPath (printf "/admin/sites/%s" .Site.ID)}}">{{t "admin_console"}}</a><nav class="language-nav" aria-label="Language"><a href="{{languageURL "zh-CN"}}" {{if languageIs "zh-CN"}}aria-current="page"{{end}}>中文</a><a href="{{languageURL "ja"}}" {{if languageIs "ja"}}aria-current="page"{{end}}>日本語</a><a href="{{languageURL "en"}}" {{if languageIs "en"}}aria-current="page"{{end}}>EN</a></nav></div>
+  <div class="public-header-meta">
+    <nav class="language-nav" aria-label="Language">
+      <a href="{{languageURL "zh-CN"}}" {{if languageIs "zh-CN"}}aria-current="page"{{end}}>中文</a>
+      <a href="{{languageURL "ja"}}" {{if languageIs "ja"}}aria-current="page"{{end}}>日本語</a>
+      <a href="{{languageURL "en"}}" {{if languageIs "en"}}aria-current="page"{{end}}>EN</a>
+    </nav>
+    {{with .Site.PublicHomeURL}}<a class="button ghost" href="{{.}}" rel="external noreferrer">{{t "visit_website"}} {{template "icon-arrow"}}</a>{{end}}
+  </div>
 </header>
-<main class="public-main">
-{{template "analytics-controls" .}}
-<section class="analytics-grid">
-    <div class="analytics-map">
-      <div class="section-heading"><div><p class="eyebrow">Geography</p><h2>{{t "visitor_map"}}</h2></div><span class="muted">{{t "selected_range"}}</span></div>
-      <div class="interactive-map-shell"><div id="geo-chart" class="interactive-chart geo-chart" role="img" aria-label="{{.Site.Name}} {{t "visitor_map"}}"></div><div class="map-controls" data-map-controls data-reset-label="{{t "reset_map_view"}}" role="toolbar" aria-label="{{t "map_controls"}}"></div></div>
-      {{template "map-fallback" .MapURL}}
-      {{template "geoip-attributions" .}}
+<main class="public-main" id="main" {{if .Tracker}}data-public-tracker="{{.Tracker}}"{{end}}>
+  <div class="overview-heading">
+    <div>
+      <p class="eyebrow">{{t "public_analytics"}}</p>
+      <h1>{{.Site.Name}}</h1>
+      <p class="subhead">{{.Analytics.StartDate}} {{t "date_to"}} {{.Analytics.EndDate}}</p>
     </div>
-    {{template "trend-panel" .}}
-</section>
-  <section class="dimension-grid">
-    <div class="data-panel"><div class="section-heading"><h2>{{t "hostnames"}}</h2></div><table><thead><tr><th>{{t "hostname"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Hostnames}}<tr><td><code>{{.Value}}</code></td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
-    <div class="data-panel"><div class="section-heading"><h2>{{t "countries_regions"}}</h2></div><table><thead><tr><th>{{t "code"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Countries}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
-    <div class="data-panel"><div class="section-heading"><h2>{{t "cities"}}</h2></div><table><thead><tr><th>{{t "city"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Cities}}<tr><td>{{geoLabel .Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
-    <div class="data-panel"><div class="section-heading"><h2>{{t "browsers"}}</h2></div><table><thead><tr><th>{{t "type"}}</th><th>PV</th><th>{{t "share"}}</th></tr></thead><tbody>{{range .Analytics.Browsers}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{metricPercent .Pageviews $.Analytics.Pageviews}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
-    <div class="data-panel"><div class="section-heading"><h2>{{t "operating_systems"}}</h2></div><table><thead><tr><th>{{t "type"}}</th><th>PV</th><th>{{t "share"}}</th></tr></thead><tbody>{{range .Analytics.OperatingSystems}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{metricPercent .Pageviews $.Analytics.Pageviews}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
+    <nav class="range-nav" aria-label="{{t "analytics_range"}}">
+      {{if selected .Range "7d"}}<a href="?range=7d" aria-current="page">7 {{t "days"}}</a>{{end}}
+      <a href="?range=30d" {{if selected .Range "30d"}}aria-current="page"{{end}}>30 {{t "days"}}</a>
+      <a href="?range=90d" {{if selected .Range "90d"}}aria-current="page"{{end}}>90 {{t "days"}}</a>
+      <a href="?range=all" {{if selected .Range "all"}}aria-current="page"{{end}}>{{t "all_history"}}</a>
+    </nav>
+  </div>
+  <section class="public-atlas" aria-label="{{t "visitor_map"}}">
+    <dl class="atlas-stats">
+      <div><dt>{{t "pageviews"}}</dt><dd>{{.Analytics.Pageviews}}</dd></div>
+      <div><dt title="{{t "public_uv"}}">{{t "uv_total"}}</dt><dd>{{.Analytics.UniqueVisitors}}</dd></div>
+      <div><dt>{{t "countries_regions"}}</dt><dd>{{.Analytics.CountryCount}}</dd></div>
+      <div><dt>{{t "cities"}}</dt><dd>{{.Analytics.CityCount}}</dd></div>
+    </dl>
+    {{template "interactive-atlas" .}}
+    {{template "map-fallback" .MapURL}}
+    {{if not .Analytics.MapPoints}}<p class="muted">{{t "no_geo"}}</p>{{end}}
+    {{template "geoip-attributions" .}}
   </section>
-
+  <section class="public-ranks" aria-label="{{t "recent_geo"}}">
+    <div class="data-panel">
+      <h2>{{t "countries_regions"}}</h2>
+      <ol>{{range .Analytics.Countries}}<li><span data-country="{{.Value}}">{{if eq .Value "unknown"}}{{t "unknown"}}{{else}}{{.Value}}{{end}}</span><meter min="0" max="{{$.Analytics.Pageviews}}" value="{{.Pageviews}}"></meter><strong>{{.Pageviews}} PV</strong></li>{{else}}<li>{{t "no_data"}}</li>{{end}}</ol>
+    </div>
+    <div class="data-panel">
+      <h2>{{t "cities"}}</h2>
+      <ol>{{range .Analytics.Cities}}<li><span>{{geoLabel .Value}}</span><meter min="0" max="{{$.Analytics.Pageviews}}" value="{{.Pageviews}}"></meter><strong>{{.Pageviews}} PV</strong></li>{{else}}<li>{{t "no_data"}}</li>{{end}}</ol>
+    </div>
+  </section>
+  {{template "trend-panel" .}}
+  <p class="overview-note">{{t "public_uv"}} {{if .Tracker}}{{t "track_notice"}}{{end}}</p>
 </main>
-<footer class="public-footer"><span>VisitorTrace · 访迹</span><span>{{t "aggregate_only"}}</span></footer>
+<footer class="public-footer">
+  <a href="https://github.com/zzaiyan/VisitorTrace" target="_blank" rel="noopener noreferrer">{{t "powered"}} ↗</a>
+  <span>{{t "aggregate_only"}}</span>
+</footer>
 {{template "analytics-scripts" .}}
 {{end}}

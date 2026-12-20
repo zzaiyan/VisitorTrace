@@ -35,15 +35,15 @@ make build
 
 ## Install a Release
 
-GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.5.0` on AMD64:
+GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.6.0` on AMD64:
 
 ```sh
-grep ' visitortrace-0.5.0-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.5.0-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.6.0-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.6.0-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-Replace `0.5.0` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
+Replace `0.6.0` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
 
 ## Initialize
 
@@ -96,21 +96,35 @@ When a Base URL is configured, every application route includes its path: `/visi
 
 - Admin Console: `/admin/login`
 - Site management: `/admin/sites`
-- Public Analytics: `/public/<SITE-ID>/analytics`
+- Visitor Overview: `/public/<SITE-ID>/analytics`
 - Public Map: `/api/v1/sites/<SITE-ID>/map.svg`
 - Health checks: `/health/live`, `/health/ready`
 
 When a Base URL has a path, prepend that path to each route above.
 
-The Admin Console manages Site settings, collection and publication state, Map Presets, and sensitive Pageview Record fields such as original IP, path, browser, operating system, and Visitor Digest. Public Analytics exposes aggregate data only.
+The Admin Console manages Site settings, collection and publication state, Map Presets, and sensitive Pageview Record fields such as original IP, path, browser, operating system, and Visitor Digest. Visitor Overview exposes aggregate data only.
 
 Site management has a dedicated list at `/admin/sites`; creating a Site is a separate action from that list. Each Site page is organized into an all-history interactive visitor map, integration, settings, Map Preset, recent records, and destructive operations. The map reads Administrator-authorized aggregates and remains available when public publishing is disabled. Site settings group identity and Allowed Origins, counting and retention rules, and collection/publication controls separately. The compact recent-record table loads at most eight rows and keeps only time, collection method, visited page, location, client, and original IP; **View all Site records** opens the complete Pageview Records view with that Site already selected.
 
-The selected Public Analytics date range applies consistently to PV/UV summaries, trends, the geographic map, and dimension tables. Presets cover today, 7/30/90 days, all history, and a custom range. With JavaScript, the trend can be zoomed and the map can be panned and zoomed; the lower-left Reset control restores its initial position and scale. Without JavaScript, the page retains a server-rendered SVG map and basic trend for the same range.
+### Visitor Overview and Traffic Analytics
 
-Aggregate Analytics on the Site management page uses the same ranges and interactive components and additionally exposes path aggregates. It requires an Administrator session and remains available when the Site's public view is disabled. Path aggregates never appear in Public Analytics.
+**Visitor Overview** defaults to all history. Visitors can select 30 or 90 days, explore the map, browse country and city rankings and see the trend. Existing 7-day links still work. Today and custom date ranges are reserved for the console. Replace old fallback SVG links using `start` and `end` with `analytics-map.svg?range=30d`, `90d` or `all`.
 
-The Admin Console defaults to Simplified Chinese and stores the selected Chinese, Japanese, or English choice in the browser. Every Site can set Public Analytics to automatic, Simplified Chinese, Japanese, or English. Automatic mode follows the visitor's weighted `Accept-Language` preference; the public language switch and `lang=zh-CN`, `lang=ja`, or `lang=en` URL parameter override that default. SVG titles and PV/UV labels remain explicit Map Preset content and are not translated with the interface.
+Set **Public website link** in Site settings to show a return link. Use an HTTP or HTTPS page on an allowed origin without credentials, query or fragment. Leave it blank to keep the allowlist private.
+
+**Traffic Analytics** requires an administrator session. It defaults to 30 days and supports today, 7 days, 90 days, all history and custom dates. Compare periods overlays the immediately preceding interval of equal length with dashed lines. Today's data may be incomplete. A positive count after zero is labeled New. All history has no comparison period.
+
+Select a path, hostname, browser, operating system, country or city to open matching records for the same local dates. A city link uses the name and the representative country and region. Merged place names and expired records can cause different row counts. Export totals by dimension for the current period without the top-12 limit. Use the records page for raw CSV exports.
+
+### Counting visits to your public overviews
+
+1. Check the public base URL in **Administrator Settings → Service configuration**. Forward the original host and protocol through the reverse proxy.
+2. First startup creates a private VisitorTrace site using the public base URL or local listener. Behind a reverse proxy, check that the public origin is allowed. To change the destination, select another private site under **Track public page visits**. Save to activate immediately. A new site defaults to Asia/Shanghai and a 30-day record retention period.
+3. Open Traffic Analytics for the selected site. Select Off to stop tracking while keeping existing data. Tracking also stops if the site is deleted, published, paused or no longer allows the current origin.
+
+Tracking is on by default. It counts top-level overview visits and full reloads. Changing the language or date range, opening the console, embedding a map and loading images do not add visits. Recorded paths exclude queries and fragments. The usual visitor identification, raw IP and geolocation settings apply. The overview shows a notice when tracking is enabled.
+
+The Admin Console defaults to Simplified Chinese and stores the selected Chinese, Japanese, or English choice in the browser. Every Site can set Visitor Overview to automatic, Simplified Chinese, Japanese, or English. Automatic mode follows the visitor's weighted `Accept-Language` preference; the public language switch and `lang=zh-CN`, `lang=ja`, or `lang=en` URL parameter override that default. SVG titles and PV/UV labels remain explicit Map Preset content and are not translated with the interface.
 
 The dashboard shows views and visitors today, views yesterday, active sites today, and a seven-day trend. Each site uses its own local dates. An active site has received at least one view today. Select a site to open its analysis or go directly to its records. The latest visit is based on retained records.
 
@@ -152,7 +166,7 @@ For a subpath deployment, use the Base URL shown in the Admin Console:
 <script async src="https://stats.example.com/visitortrace/embed/widget.js?site_id=SITE_ID"></script>
 ```
 
-The loader sends the Pageview from the parent page, preserving its hostname, path, Origin validation, and local-storage Visitor ID, then lazy-loads the independently rendered iframe. The iframe follows the Map Preset or URL `w`/`h` overrides and reports its effective dimensions back to the loader so responsive layouts retain the projection ratio. Hovering or focusing a city marker shows its PV, UV, and GeoIP attribution. The map supports pointer dragging, wheel zoom, and touch pan/pinch; its lower-left Reset control restores the world view. On a touch-only device, the first tap on a marker reveals its details and the second opens Public Analytics; tapping elsewhere without dragging opens Public Analytics immediately.
+The loader sends the Pageview from the parent page, preserving its hostname, path, Origin validation, and local-storage Visitor ID, then lazy-loads the independently rendered iframe. The iframe follows the Map Preset or URL `w`/`h` overrides and reports its effective dimensions back to the loader so responsive layouts retain the projection ratio. Hovering or focusing a city marker shows its PV, UV, and GeoIP attribution. The map supports pointer dragging, wheel zoom, and touch pan/pinch; its lower-left Reset control restores the world view. On a touch-only device, the first tap on a marker reveals its details and the second opens Visitor Overview; tapping elsewhere without dragging opens Visitor Overview immediately.
 
 `GET /embed/widget?site_id=SITE_ID` is the iframe document used by the loader. It is read-only and never records a second Pageview. It can also be paired directly with the separated Tracker when an application wants to control iframe placement itself. The document contains only inline SVG, CSS, and a small native script; it does not load ECharts, fonts, icons, or CDN resources.
 
@@ -195,7 +209,7 @@ The separated integration area also provides a display-only Interactive Map load
 <script async src="https://stats.example.com/embed/map.js?site_id=SITE_ID"></script>
 ```
 
-`map.js` never records a Pageview. It mounts the same sandboxed iframe as the Integrated Widget, including lazy loading, Map Preset and URL overrides, responsive aspect-ratio updates, mouse/touch marker details, and Public Analytics navigation. Loading only `tracker.js` remains the lowest-cost choice when no map should be rendered; loading only `map.js` renders public statistics without collecting the host page.
+`map.js` never records a Pageview. It mounts the same sandboxed iframe as the Integrated Widget, including lazy loading, Map Preset and URL overrides, responsive aspect-ratio updates, mouse/touch marker details, and Visitor Overview navigation. Loading only `tracker.js` remains the lowest-cost choice when no map should be rendered; loading only `map.js` renders public statistics without collecting the host page.
 
 The Site page provides one-click copy controls for four ready-to-use snippets: **Interactive map + tracking**, **Image map + tracking**, **Tracking only**, and **Interactive map only**. Separate resource-address rows are intentionally omitted because each address is already present in its complete snippet; raw endpoint forms remain documented here for programmatic use.
 
@@ -222,7 +236,7 @@ Use `data-mode="manual"` to disable automatic collection and count every explici
 
 ## Map Presets and URL Overrides
 
-The Admin Console configures dimensions, title, PV/UV labels, font size, visible content, background, land, border, text, marker color, and marker metric. Its live preview can switch between the Interactive Widget and the Image fallback without saving. The Widget preview matches the deployed Widget: hovering or focusing a marker shows its details, touch devices reveal details before navigation, and clicking opens Public Analytics. Drag attempts neither move the map nor trigger navigation, and do not disable later hover or click interaction. The Widget intentionally omits pan, zoom, and Reset; the full Public and Admin Analytics maps retain those advanced interactions. Private Sites use an Administrator-only preview with the same Widget behavior, but its Public Analytics link is available only while public publishing is enabled. The automatic dimension buttons account for the current title, statistics band, and font size before calculating the other dimension required to preserve the world-map projection ratio.
+The Admin Console configures dimensions, title, PV/UV labels, font size, visible content, background, land, border, text, marker color, and marker metric. Its live preview can switch between the Interactive Widget and the Image fallback without saving. The Widget preview matches the deployed Widget: hovering or focusing a marker shows its details, touch devices reveal details before navigation, and clicking opens Visitor Overview. Drag attempts neither move the map nor trigger navigation, and do not disable later hover or click interaction. The Widget intentionally omits pan, zoom, and Reset; the full Public and Admin Analytics maps retain those advanced interactions. Private Sites use an Administrator-only preview with the same Widget behavior, but its Visitor Overview link is available only while public publishing is enabled. The automatic dimension buttons account for the current title, statistics band, and font size before calculating the other dimension required to preserve the world-map projection ratio.
 
 The basemap is embedded from `@surbowl/world-geo-json-zh` 2.1.5 and uses English country and region names. It includes Taiwan within China’s geometry, Diaoyu/Chiwei islands, South China Sea islands and the ten-dash line. SVG and interactive maps use the same country geometries; country pieces crossing ±180° are joined to avoid internal outlines. Antarctica is omitted and the left/right seam is near the Bering Strait at `170°W`. Source and licensing details are in [Third-Party Notices](../THIRD_PARTY_NOTICES.md).
 
@@ -336,7 +350,7 @@ The account credentials are secrets. Keep the configuration at mode `0600`, rest
 
 Existing installations can switch providers without rerunning `init`: use **Administrator Settings > GeoIP**, enter new credentials when required, save, and restart manually from Maintenance and updates. Previously saved credentials remain in the protected configuration for later reuse. In **Manual only** mode, changes to the current local dataset download sources and credentials are available on the next manual check without a restart.
 
-Without GeoIP, the service can still start and render existing aggregates and the basemap, but `/health/ready` remains unavailable and new Pageviews receive no geographic location. The map hover details, Admin previews, and Public Analytics show one “IP geolocation by” label followed by the domestic and foreign primary services in the active preset, including cross-checking primaries. Standby databases are omitted. DB-IP's district-level cleanup is specific to DB-IP. City labels from every source are matched against a built-in global place-name index, so common Chinese and English aliases use consistent English names; first-level region labels resolve to standard codes, and a city-only result can supply its available region code. Unmatched labels keep their original spelling. Groups merge only when every pair of contributing coordinates is at most 80 km apart; groups without coordinates do not bypass this check. Distant namesakes remain separate, and a merged marker uses the location with the most Pageviews. City UV is the sum of existing location-group counts, so a visitor seen across providers or location groups may be counted more than once. UV in historical aggregates whose records were removed cannot be deduplicated exactly.
+Without GeoIP, the service can still start and render existing aggregates and the basemap, but `/health/ready` remains unavailable and new Pageviews receive no geographic location. The map hover details, Admin previews, and Visitor Overview show one “IP geolocation by” label followed by the domestic and foreign primary services in the active preset, including cross-checking primaries. Standby databases are omitted. DB-IP's district-level cleanup is specific to DB-IP. City labels from every source are matched against a built-in global place-name index, so common Chinese and English aliases use consistent English names; first-level region labels resolve to standard codes, and a city-only result can supply its available region code. Unmatched labels keep their original spelling. Groups merge only when every pair of contributing coordinates is at most 80 km apart; groups without coordinates do not bypass this check. Distant namesakes remain separate, and a merged marker uses the location with the most Pageviews. City UV is the sum of existing location-group counts, so a visitor seen across providers or location groups may be counted more than once. UV in historical aggregates whose records were removed cannot be deduplicated exactly.
 
 ## Backup and Restore
 
@@ -429,7 +443,7 @@ When a release binary has already been downloaded manually, use the repository s
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.5.0-linux-amd64 \
+  --binary ./visitortrace-0.6.0-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

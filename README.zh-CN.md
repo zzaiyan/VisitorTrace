@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zzaiyan/VisitorTrace?display_name=tag&sort=semver&color=5146d8)](https://github.com/zzaiyan/VisitorTrace/releases)
-[![Go](https://img.shields.io/badge/Go-1.25%2B-087f73?logo=go&logoColor=white)](./go.mod)
+[![Go](https://img.shields.io/badge/Go-1.25%2B-2459aa?logo=go&logoColor=white)](./go.mod)
 [![License](https://img.shields.io/badge/license-GPL--3.0-42516e)](./LICENSE)
 
 [English](./README.md) · **简体中文** · [快速试用](#快速试用) · [接入网站](#接入网站) · [部署指南](./docs/deployment.zh-CN.md) · [使用手册](./docs/user-guide.zh-CN.md)
@@ -18,8 +18,8 @@
 VisitorTrace 可以在网站页脚展示一张交互地图，也可以只在后台记录访问。你可以决定把服务部署在哪里、用哪些 IP 数据源、保留多久的访问明细，以及哪些统计可以公开。
 
 <p align="center">
-  <img src="./docs/images/analytics-zh.png" width="100%" alt="访迹公开分析页，按日期联动显示访问趋势、访客城市和世界地图">
-  <br><sub>公开分析页 · 使用演示数据。截图来自当前源码，已发布版本的界面可能有所不同。</sub>
+  <img src="./docs/images/analytics-zh.png" width="100%" alt="访客概览中的统计摘要与世界地图">
+  <br><sub>访客概览 · 使用演示数据。截图来自当前源码，已发布版本的界面可能有所不同。</sub>
 </p>
 
 ## 从地图上的一个点开始
@@ -41,7 +41,7 @@ cd VisitorTrace
 ./tools/preview-demo.sh
 ```
 
-打开[本地管理后台](http://127.0.0.1:8790/admin/login)，演示密码为 `VisitorTrace2026`。终端会打印本次演示的公开分析页和地图地址。按 `Ctrl+C` 会清理临时数据库。
+打开[本地管理后台](http://127.0.0.1:8790/admin/login)，演示密码为 `VisitorTrace2026`。终端会打印本次演示的访客概览和地图地址。按 `Ctrl+C` 会清理临时数据库。
 
 > 演示站点已写入模拟坐标。首次打开时看到 GeoIP 未配置或尚无备份的提醒，仍可查看地图和统计。请勿将演示环境暴露到公网。
 
@@ -69,6 +69,8 @@ cd VisitorTrace
 ```
 
 使用一体式组件时，单独加载 `widget.js` 即可。图片模式依赖有效的 Referer，图片代理和缓存可能影响计数。使用客户端路由时，请看[单页应用接入说明](./docs/user-guide.zh-CN.md#单页应用)。
+
+读者可以在「访客概览」浏览世界地图，站长在「访问分析」对比上期、查看明细并导出数据。[公开页自统计](./docs/user-guide.zh-CN.md#统计访迹自身的公开页面)默认开启，数据写入独立的私有站点，管理员可随时关闭。
 
 ## 数据与公开范围
 

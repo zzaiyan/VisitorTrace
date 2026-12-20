@@ -175,6 +175,10 @@ var migrations = []migration{
 			`PRAGMA schema_version = 999`,
 		},
 	},
+	{
+		version:    13,
+		statements: []string{`ALTER TABLE sites ADD COLUMN public_home_url TEXT NOT NULL DEFAULT ''`},
+	},
 }
 
 func (s *Store) initializeBaseSchema(ctx context.Context, passwordHash string) error {

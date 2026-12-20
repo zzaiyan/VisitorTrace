@@ -7,6 +7,28 @@
       <div class="configuration-group-heading"><h3>{{t "public_access"}}</h3><p>{{t "base_url_help"}}</p></div>
       <div class="configuration-fields"><label class="field"><span>{{t "base_url"}}</span><input type="url" name="base_url" value="{{.BaseURL}}" placeholder="https://stats.example.com/visitortrace" autocomplete="url"><small>{{t "base_url_effective"}} <code>{{.EffectiveBaseURL}}</code></small></label></div>
     </div>
+    <div class="configuration-group">
+      <div class="configuration-group-heading">
+        <h3>{{t "track_public"}}</h3>
+        <p>{{t "track_explain"}}</p>
+      </div>
+      <div class="configuration-fields">
+        <label class="field">
+          <span>{{t "track_destination"}}</span>
+          <select name="self_tracking_site_id">
+            <option value="">{{t "track_off"}}</option>
+            <option value="new">{{t "track_create"}}</option>
+            {{if .TrackingUnavailable}}<option value="{{.SelfTrackingSiteID}}" selected>{{t "track_unavailable"}}</option>{{end}}
+            {{range .TrackingSites}}
+            <option value="{{.ID}}" {{if eq .ID $.SelfTrackingSiteID}}selected{{end}}>{{.Name}} · {{.ID}}</option>
+            {{end}}
+          </select>
+          <small>{{t "track_hint"}} <code>{{.TrackingOrigin}}</code></small>
+        </label>
+        {{if .TrackingUnavailable}}<p class="notice warning">{{t "track_invalid"}}</p>
+        {{else if .SelfTrackingSiteID}}<a class="text-link" href="{{appPath (printf "/admin/sites/%s/analytics" .SelfTrackingSiteID)}}">{{t "analysis_short"}} →</a>{{end}}
+      </div>
+    </div>
     <div class="configuration-actions"><span>{{t "settings_service_effect"}}</span><noscript><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" autocomplete="current-password" required></label></noscript><button class="button primary" type="submit">{{t "save_service_settings"}}</button></div>
   </form>
 </section>

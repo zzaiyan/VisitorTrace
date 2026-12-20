@@ -1,6 +1,5 @@
-{{define "analytics-controls"}}
+{{define "report-controls"}}
 <section class="date-tools">
-  {{if not .Admin}}<div class="range-caption"><h1>{{.Site.Name}}</h1><p class="subhead">{{.Analytics.StartDate}} {{t "date_to"}} {{.Analytics.EndDate}}</p></div>{{end}}
   <nav class="range-nav" aria-label="{{t "analytics_range"}}">
     <a href="?range=today" {{if selected .Range "today"}}aria-current="page"{{end}}>{{t "today"}}</a>
     <a href="?range=7d" {{if selected .Range "7d"}}aria-current="page"{{end}}>7 {{t "days"}}</a>
@@ -18,14 +17,22 @@
     </form>
   </details>
 </section>
-<section class="metric-strip public-metrics" aria-label="{{t "analytics_summary"}}">
-  <div>{{template "icon-eye"}}<span>{{t "pageviews"}}</span><strong>{{.Analytics.Pageviews}}</strong></div>
-  <div>{{template "icon-users"}}<span>{{t "uv_total"}}</span><strong>{{.Analytics.UniqueVisitors}}</strong></div>
-  <div>{{template "icon-pin"}}<span>{{t "cities"}}</span><strong>{{.Analytics.CityCount}}</strong></div>
-  {{if .Admin}}<div>{{template "icon-path"}}<span>{{t "path"}}</span><strong>{{.Analytics.PathCount}}</strong></div>
-  {{else}}<div>{{template "icon-globe"}}<span>{{t "countries_regions"}}</span><strong>{{.Analytics.CountryCount}}</strong></div>{{end}}
+<section class="metric-strip report-totals" aria-label="{{t "analytics_summary"}}">
+  {{range .Metrics}}
+  <div>
+    <span>{{.Label}}</span><strong>{{.Value}}</strong>
+    {{if .Prior}}<small>{{t "prior"}} {{.Prior}} <b class="delta {{.Direction}}">{{.Delta}}</b></small>{{end}}
+  </div>
+  {{end}}
 </section>
 <p class="metric-note">{{if .Analytics.WindowDays}}{{t "window_end"}} {{.Analytics.WindowDays}} {{if and (languageIs "en") (eq .Analytics.WindowDays 1)}}day{{else}}{{t "days"}}{{end}} · {{end}}{{t "uv_hint"}}</p>
+{{end}}
+
+{{define "interactive-atlas"}}
+<div class="interactive-map-shell">
+  <div id="geo-chart" class="interactive-chart geo-chart" role="img" aria-label="{{.Site.Name}} {{t "visitor_map"}}"></div>
+  <div class="map-controls" data-map-controls data-reset-label="{{t "reset_map_view"}}" role="toolbar" aria-label="{{t "map_controls"}}"></div>
+</div>
 {{end}}
 
 {{define "location-coverage"}}
@@ -74,7 +81,15 @@
 
 {{define "trend-panel"}}
 <div class="trend-panel">
-  <div class="section-heading"><h2>{{t "visit_trend"}}</h2></div>
+  <div class="section-heading">
+    <h2>{{t "visit_trend"}}</h2>
+    {{if .Admin}}{{if .Analytics.Previous}}
+    <label class="compare-toggle"><input type="checkbox" data-compare autocomplete="off" /> {{t "compare"}}</label>
+    {{end}}{{end}}
+  </div>
+  {{if .Admin}}{{if .Analytics.Previous}}
+    <p class="prior-period">{{t "prior_range"}} · {{.PriorStart}} {{t "date_to"}} {{.PriorEnd}}</p>
+  {{end}}{{end}}
   <div id="trend-chart-interactive" class="interactive-chart trend-chart-interactive" role="img" aria-label="{{t "daily_visit_trend"}}"></div>
   <div class="chart-fallback">
     <div class="trend-chart" id="trend-chart" aria-label="{{t "daily_visit_trend"}}">

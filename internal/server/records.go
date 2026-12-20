@@ -21,25 +21,26 @@ import (
 	"github.com/zzaiyan/VisitorTrace/internal/store"
 )
 
-var recordFilterKeys = []string{"q", "site_id", "from", "to", "method", "hostname", "path", "ip", "digest", "country", "region", "city", "browser", "os"}
+var recordFilterKeys = []string{"q", "site_id", "local_start", "local_end", "from", "to", "method", "hostname", "path", "ip", "digest", "country", "region", "city", "browser", "os"}
 
 type recordFilterValues struct {
-	Search   string
-	Period   string
-	SiteID   string
-	From     string
-	To       string
-	Hostname string
-	Path     string
-	IP       string
-	Digest   string
-	Country  string
-	Region   string
-	City     string
-	Browser  string
-	OS       string
-	Method   string
-	Limit    int
+	LocalStart, LocalEnd string
+	Search               string
+	Period               string
+	SiteID               string
+	From                 string
+	To                   string
+	Hostname             string
+	Path                 string
+	IP                   string
+	Digest               string
+	Country              string
+	Region               string
+	City                 string
+	Browser              string
+	OS                   string
+	Method               string
+	Limit                int
 }
 
 type recordsPageData struct {
@@ -211,6 +212,7 @@ func parseRecordFilters(query url.Values, lang string) (store.PageviewFilters, r
 		limit = parsed
 	}
 	values := recordFilterValues{
+		LocalStart: query.Get("local_start"), LocalEnd: query.Get("local_end"),
 		Search: strings.TrimSpace(query.Get("q")), Period: query.Get("period"), SiteID: strings.TrimSpace(query.Get("site_id")), From: strings.TrimSpace(query.Get("from")), To: strings.TrimSpace(query.Get("to")),
 		Hostname: strings.ToLower(strings.TrimSpace(query.Get("hostname"))), Path: strings.TrimSpace(query.Get("path")), IP: strings.TrimSpace(query.Get("ip")), Digest: strings.TrimSpace(query.Get("digest")),
 		Country: strings.ToUpper(strings.TrimSpace(query.Get("country"))), Region: strings.TrimSpace(query.Get("region")),
@@ -218,8 +220,20 @@ func parseRecordFilters(query url.Values, lang string) (store.PageviewFilters, r
 		Method: strings.ToLower(strings.TrimSpace(query.Get("method"))), Limit: limit,
 	}
 	filters := store.PageviewFilters{
+		LocalStart: values.LocalStart, LocalEnd: values.LocalEnd,
 		Search: values.Search, SiteID: values.SiteID, Hostname: values.Hostname, CountryCode: values.Country, RegionCode: values.Region, City: values.City,
 		Browser: values.Browser, OperatingSystem: values.OS, CollectionMethod: values.Method,
+	}
+	if query.Has("period") && values.Period != "local" {
+		filters.LocalStart, filters.LocalEnd, values.LocalStart, values.LocalEnd = "", "", "", ""
+	}
+	if values.Period == "local" {
+		values.Period = ""
+	}
+	if values.LocalStart != "" || values.LocalEnd != "" {
+		if values.SiteID == "" || values.LocalStart == "" || values.LocalEnd == "" || store.ValidateAggregateDates(values.LocalStart, values.LocalEnd) != nil {
+			return filters, values, errors.New(translate(lang, "err_filter_range"))
+		}
 	}
 	if values.Method != "" && !store.ValidCollectionMethod(values.Method) {
 		return filters, values, errors.New(translate(lang, "err_filter_method"))
@@ -338,7 +352,7 @@ func decodeRecordCursor(token, fingerprint string) (*store.PageviewCursor, error
 func recordFilterQuery(values recordFilterValues, includeLimit bool) url.Values {
 	query := url.Values{}
 	input := map[string]string{
-		"q": values.Search, "site_id": values.SiteID, "from": values.From, "to": values.To, "path": values.Path, "ip": values.IP,
+		"local_start": values.LocalStart, "local_end": values.LocalEnd, "q": values.Search, "site_id": values.SiteID, "from": values.From, "to": values.To, "path": values.Path, "ip": values.IP,
 		"digest": values.Digest, "country": values.Country, "region": values.Region, "city": values.City,
 		"method": values.Method, "hostname": values.Hostname, "browser": values.Browser, "os": values.OS,
 	}

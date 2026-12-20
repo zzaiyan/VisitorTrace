@@ -130,3 +130,46 @@ func TestAnalyticsCoverageAndPagination(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviousPeriodAndLocalRecordDates(t *testing.T) {
+	st, site := overviewStore(t)
+	ctx := t.Context()
+	// 16:00 UTC is midnight in Asia/Shanghai. Both sides can round to the
+	// same SQLite julianday value, but they belong to different daily reports.
+	midnight := time.Date(2026, 3, 1, 16, 0, 0, 0, time.UTC)
+	for index, stamp := range []time.Time{midnight.Add(-time.Microsecond), midnight, midnight.Add(time.Hour)} {
+		_, err := st.RecordPageview(ctx, PageviewObservation{SiteID: site.ID, OccurredAt: stamp, Hostname: "example.org", Path: "/docs", VisitorDigest: bytes.Repeat([]byte{byte(index)}, 32), OriginalIP: "192.0.2.10"})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	current, err := st.AdminAnalytics(ctx, site.ID, "2026-03-02", "2026-03-03")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior, err := st.PreviousPeriod(ctx, current)
+	if err != nil || len(prior) != 2 || prior[0].Date != "2026-02-28" || prior[0].Pageviews != 0 || prior[1].Date != "2026-03-01" || prior[1].Pageviews != 1 || current.Pageviews != 2 {
+		t.Fatalf("prior=%+v current=%+v err=%v", prior, current.Daily, err)
+	}
+	filters := PageviewFilters{SiteID: site.ID, LocalStart: current.StartDate, LocalEnd: current.EndDate, Path: "/docs"}
+	first, err := st.PageviewRecords(ctx, filters, nil, "older", 1)
+	if err != nil || len(first.Records) != 1 || !first.More {
+		t.Fatalf("first page %+v %v", first, err)
+	}
+	rec := first.Records[0]
+	second, err := st.PageviewRecords(ctx, filters, &PageviewCursor{ID: rec.ID, OccurredAt: rec.OccurredAt}, "older", 1)
+	if err != nil || len(second.Records) != 1 || second.More || !second.Records[0].OccurredAt.Equal(midnight) {
+		t.Fatalf("second page %+v %v", second, err)
+	}
+	count := 0
+	err = st.ExportPageviewRecords(ctx, filters, func(row PageviewRecord) error {
+		if row.LocalDate != "2026-03-02" {
+			t.Fatal(row.LocalDate)
+		}
+		count++
+		return nil
+	})
+	if err != nil || count != 2 {
+		t.Fatal(count, err)
+	}
+}

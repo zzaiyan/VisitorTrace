@@ -8,7 +8,7 @@
   color: var(--ink);
 }
 .stepup-dialog::backdrop {
-  background: rgba(24, 35, 41, 0.35);
+  background: rgba(22, 29, 54, 0.35);
 }
 .stepup-dialog form {
   display: grid;
@@ -38,7 +38,7 @@
   color: var(--ink);
 }
 .auth-dialog::backdrop {
-  background: rgba(24, 35, 41, 0.5);
+  background: rgba(22, 29, 54, 0.5);
 }
 .auth-dialog form {
   display: grid;
@@ -101,7 +101,7 @@
 }
 .preset-card:has(input:checked) {
   border-color: var(--accent);
-  background: #f0f6f3;
+  background: var(--tint);
 }
 .preset-card strong {
   font-size: 14px;
@@ -118,7 +118,7 @@
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fafbfa;
+  background: var(--paper);
 }
 .branch-grid {
   display: grid;
@@ -149,7 +149,7 @@
   padding: 10px 12px;
   border: 1px dashed var(--line);
   border-radius: 6px;
-  background: #f8faf9;
+  background: var(--paper);
   align-items: center;
 }
 .cred-panel:empty {
@@ -290,7 +290,7 @@
   padding-right: 34px;
 }
 .field input[readonly] {
-  background: #f2f5f3;
+  background: var(--inset);
   color: var(--muted);
   cursor: not-allowed;
 }
@@ -306,17 +306,17 @@
   min-height: 28px;
   margin-right: 9px;
   padding: 0 10px;
-  border: 1px solid #c5d2d0;
+  border: 1px solid var(--border-strong);
   border-radius: 3px;
-  background: #f5f8f7;
+  background: var(--paper);
   color: var(--ink);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 .field input[type="file"]::file-selector-button:hover {
-  border-color: #9fb4b0;
-  background: #edf3f1;
+  border-color: #9ba6ca;
+  background: var(--inset);
 }
 .field textarea {
   padding: 10px 11px;
@@ -359,7 +359,7 @@
   place-items: center;
   border: 1px solid #d6dce9;
   border-left: 0;
-  background: #f2f5f3;
+  background: var(--inset);
   color: var(--muted);
   font-size: 11px;
   font-weight: 500;
@@ -376,7 +376,7 @@
   padding: 2px;
   border: 1px solid #d6dce9;
   border-radius: 4px;
-  background: #eef3f1;
+  background: var(--inset);
 }
 .retention-mode label {
   position: relative;
@@ -406,7 +406,7 @@
 .retention-mode input:checked + span {
   background: white;
   color: var(--accent-strong);
-  box-shadow: 0 1px 3px rgba(24, 35, 41, 0.14);
+  box-shadow: 0 1px 3px rgba(22, 29, 54, 0.14);
 }
 .retention-mode input:focus-visible + span {
   outline: 2px solid var(--accent);
@@ -435,7 +435,7 @@
   line-height: 1;
 }
 .input-auto:hover {
-  background: #e3f8f1;
+  background: var(--tint);
   color: var(--accent-strong);
 }
 .input-auto:focus-visible {

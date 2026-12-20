@@ -48,6 +48,14 @@ func (s *Server) adminUpdateServiceConfiguration(w http.ResponseWriter, r *http.
 	}
 	updated := current
 	updated.BaseURL = baseURL
+	if r.PostForm.Has("self_tracking_site_id") {
+		target, err := s.chooseTrackingSite(r, baseURL)
+		if err != nil {
+			s.redirectWithError(w, r, "/admin/settings/service", err.Error())
+			return
+		}
+		updated.SelfTrackingSiteID = target
+	}
 	if sameSettings(current, updated) {
 		s.redirect(w, r, "/admin/settings/service?saved=no-change", http.StatusSeeOther)
 		return

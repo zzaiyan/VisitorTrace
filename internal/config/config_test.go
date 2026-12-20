@@ -463,3 +463,30 @@ func TestNormalizeBaseURLRejectsUnsupportedComponents(t *testing.T) {
 		}
 	}
 }
+
+func TestTrackingDefaultAndExplicitOptOut(t *testing.T) {
+	dir := t.TempDir()
+	cfg := Default(dir)
+	if cfg.SelfTrackingSiteID != AutoTracking {
+		t.Fatal("missing new install default")
+	}
+	path := filepath.Join(dir, "config.json")
+	old := `{"version":1,"data_dir":"` + dir + `","database_path":"` + dir + `/db","geoip_path":"` + dir + `/test.mmdb","listen":"127.0.0.1:8790"}`
+	if err := os.WriteFile(path, []byte(old), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil || cfg.SelfTrackingSiteID != AutoTracking {
+		t.Fatal("missing upgrade default", err)
+	}
+	for _, id := range []string{"", "example-site"} {
+		cfg.SelfTrackingSiteID = id
+		if err := Save(path, cfg); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := Load(path)
+		if err != nil || saved.SelfTrackingSiteID != id {
+			t.Fatal("lost explicit setting", err)
+		}
+	}
+}

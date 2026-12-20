@@ -52,6 +52,7 @@ mapControlsAPI.add({
   activate: (context) => context.reset(),
 });
 
+const chartColors = { pageviews: "#5146d8", visitors: "#cc7015" };
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
 const dataElement = document.getElementById("analytics-data");
 const trendElement = document.getElementById("trend-chart-interactive");
@@ -68,7 +69,13 @@ if (dataElement && (trendElement || mapElement)) {
 
     if (trendElement) {
       const trend = echarts.init(trendElement, null, { renderer: "svg" });
-      trend.setOption(trendOptions(payload.daily || [], labels, payload.rules || []));
+      const comparison = document.querySelector("[data-compare]");
+      const renderTrend = () => {
+        const previous = comparison?.checked ? payload.previous : null;
+        trend.setOption(trendOptions(payload.daily || [], labels, payload.rules || [], previous), {notMerge:true});
+      };
+      renderTrend();
+      comparison?.addEventListener("change", renderTrend);
       charts.push(trend);
       observedElements.push(trendElement);
     }
@@ -204,18 +211,22 @@ function addDimensionChart(charts, id, options) {
   if (!element) return;
   const chart = echarts.init(element, null, { renderer: "svg" });
   chart.setOption(options);
+  // Use the same date-scoped links as the keyboard-accessible table.
+  const links = new Map(Array.from(element.closest("[data-ranking]").querySelectorAll("tr[data-value]"),
+    row => [row.dataset.value, row.querySelector("a")]));
+  chart.on("click", ({name}) => links.get(name)?.click());
   charts.push(chart);
 }
 
-function trendOptions(daily, labels, rules) {
+function trendOptions(daily, labels, rules, previous) {
   const byDate = new Map(daily.map((item) => [item.date, item]));
   const dates = [...new Set(daily.map((item) => item.date).concat(rules.map((rule) => rule.effective_date)))].sort();
   const pageviews = dates.map((date) => byDate.get(date)?.pageviews || 0);
   const visitors = dates.map((date) => byDate.get(date)?.unique_visitors || 0);
   return {
     animationDuration: motion,
-    color: ["#544ade", "#099c92"],
-    grid: { left: 48, right: 20, top: 42, bottom: daily.length > 30 ? 62 : 38 },
+    color: [chartColors.pageviews, chartColors.visitors],
+    grid: { left: 40, right: 22, top: previous ? 65 : 42, bottom: daily.length > 30 ? 62 : 38 },
     legend: { top: 2, right: 8, itemWidth: 16, itemHeight: 3, textStyle: { color: "#4a5977" } },
     tooltip: { trigger: "axis", confine: true },
     xAxis: {
@@ -234,13 +245,24 @@ function trendOptions(daily, labels, rules) {
     },
     dataZoom: daily.length > 30
       ? [
-          { type: "inside", start: Math.max(0, 100 - (30 / daily.length) * 100), end: 100 },
+          { type: "inside", start: 0, end: 100 },
           { type: "slider", height: 16, bottom: 8, borderColor: "#e1e6f0", fillerColor: "rgba(77,70,227,.13)" },
         ]
       : [],
     series: [
+      ...(previous ? [
+        [labels.previousPV, "pageviews", chartColors.pageviews],
+        [labels.previousUV, "unique_visitors", chartColors.visitors],
+      ].map(([name, field, color]) => ({
+        name, type: "line", symbol: "circle", showSymbol: previous.length === 1,
+        data: previous.map(day => day[field]),
+        itemStyle: {color},
+        lineStyle: {color, type:"dashed", opacity:.68, width:1.8},
+        tooltip: {valueFormatter: (value,index) => previous[index] ? previous[index].date + " · " + value : value},
+      })) : []),
       {
         name: labels.pageviews || "Pageviews",
+        itemStyle: {color: chartColors.pageviews},
         type: "line",
         data: pageviews,
         symbol: "circle",
@@ -249,13 +271,14 @@ function trendOptions(daily, labels, rules) {
         areaStyle: { opacity: 0.14 },
         markLine: rules.length ? {
           symbol: "none",
-          lineStyle: { color: "#efaa4a", type: "dashed", width: 1 },
+          lineStyle: { color: "#65728d", type: "dashed", width: 1 },
           label: { color: "#765b10", formatter: (params) => `${params.data.windowDays} ${labels.days || "days"}` },
           data: rules.map((rule) => ({ xAxis: rule.effective_date, windowDays: rule.window_days })),
         } : undefined,
       },
       {
         name: labels.uniqueVisitors || "Unique Visitors",
+        itemStyle: {color: chartColors.visitors},
         type: "line",
         data: visitors,
         symbol: "circle",
@@ -303,7 +326,7 @@ function mapOptions(points, labels) {
       coordinateSystem: "geo",
       data: values,
       symbolSize: (value) => 5 + Math.sqrt((value[2] || 0) / maxPV) * 15,
-      itemStyle: { color: "#5546e6", opacity: 0.85, borderColor: "#ffffff", borderWidth: 1.5, shadowBlur: 9, shadowColor: "#6058ed66" },
+      itemStyle: { color: chartColors.pageviews, opacity: 0.85, borderColor: "#ffffff", borderWidth: 1.5, shadowBlur: 9, shadowColor: "#6058ed66" },
       emphasis: { scale: 1.35, itemStyle: { opacity: 1 } },
     }],
   };
@@ -313,7 +336,7 @@ function barOptions(items, labels) {
   const values = items.slice(0, 12).reverse();
   return {
     animationDuration: motion,
-    color: ["#544ade"],
+    color: [chartColors.pageviews],
     grid: { left: 12, right: 18, top: 8, bottom: 26, containLabel: true },
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, confine: true },
     xAxis: { type: "value", minInterval: 1, axisLabel: { color: "#65728d" }, splitLine: { lineStyle: { color: "#e9edf6" } } },
@@ -325,7 +348,7 @@ function barOptions(items, labels) {
 function pieOptions(items, labels) {
   return {
     animationDuration: motion,
-    color: ["#099c92", "#544ade", "#efaa4a", "#65728d", "#8aa9a2", "#c89583"],
+    color: [chartColors.pageviews, chartColors.visitors, "#3377c9", "#9760cb", "#65728d", "#cc557c", "#9ca9db", "#b58d52"],
     tooltip: { trigger: "item", confine: true, formatter: `{b}<br>${labels.pageviews || "Pageviews"}: {c} ({d}%)` },
     series: [{
       name: labels.share || "Share",

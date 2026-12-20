@@ -61,11 +61,6 @@ code {
   letter-spacing: 0;
   white-space: nowrap;
 }
-.status.live,
-.status.public {
-  background: #e3f8f1;
-  color: var(--accent-strong);
-}
 .status.paused,
 .status.private {
   background: #f8e9df;
@@ -105,7 +100,7 @@ code {
   align-items: center;
   justify-content: center;
   padding: 12px;
-  background: #e9eeee;
+  background: var(--inset);
 }
 .site-map img {
   display: block;
@@ -142,9 +137,9 @@ code {
   display: inline-flex;
   align-self: flex-start;
   padding: 2px;
-  border: 1px solid #bdcbc8;
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
-  background: #dce5e2;
+  background: var(--inset);
 }
 .preview-mode-switch button {
   min-height: 30px;
@@ -164,7 +159,7 @@ code {
 .preview-mode-switch button[aria-selected="true"] {
   background: white;
   color: var(--accent-strong);
-  box-shadow: 0 1px 3px rgba(24, 35, 41, 0.14);
+  box-shadow: 0 1px 3px rgba(22, 29, 54, 0.14);
 }
 .preview-mode-switch button:focus-visible {
   outline: 2px solid var(--accent);
@@ -192,7 +187,7 @@ code {
 .preview-surface img {
   display: block;
   border: 0;
-  box-shadow: 0 10px 20px rgba(24, 35, 41, 0.12);
+  box-shadow: 0 10px 20px rgba(22, 29, 54, 0.12);
 }
 .preview-surface iframe {
   width: 100%;
@@ -357,8 +352,8 @@ code {
 }
 .integration-badge {
   padding: 3px 6px;
-  border: 1px solid #c7d4d1;
-  background: #f4f7f6;
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
   color: var(--muted);
   font-size: 8px;
   font-weight: 800;
@@ -366,8 +361,8 @@ code {
   white-space: nowrap;
 }
 .integration-badge.recommended {
-  border-color: #a9cabe;
-  background: #e8f3ee;
+  border-color: #c7c8fa;
+  background: var(--tint);
   color: var(--accent-strong);
 }
 .integration-badge.compatibility {
@@ -378,7 +373,7 @@ code {
 .integration-note {
   margin: 0;
   padding-left: 10px;
-  border-left: 2px solid #db9a80;
+  border-left: 2px solid #c7c8fa;
   color: var(--muted);
   font-size: 10px;
   line-height: 1.55;
@@ -399,17 +394,17 @@ code {
 }
 .code-sample {
   min-width: 0;
-  border: 1px solid #26373b;
-  background: #19272b;
-  color: #dcebe2;
+  border: 1px solid var(--night-line);
+  background: var(--night);
+  color: #eef0ff;
 }
 .code-sample-heading {
   display: flex;
   min-height: 38px;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #34474b;
-  color: #aebfba;
+  border-bottom: 1px solid var(--night-line);
+  color: var(--night-muted);
   font-size: 10px;
   font-weight: 700;
 }
@@ -436,29 +431,29 @@ code {
   padding: 0;
   border: 0;
   border-left: 1px solid #d6dce9;
-  background: #f5f8f7;
+  background: var(--paper);
   color: var(--muted);
   cursor: pointer;
 }
 .copy-control:hover,
 .copy-control:focus-visible {
-  background: #e8f0ed;
+  background: var(--inset);
   color: var(--accent);
   outline: none;
 }
 .copy-control.copied {
-  background: #dcece5;
+  background: var(--tint);
   color: var(--accent-strong);
 }
 .code-sample-heading .copy-control {
   align-self: stretch;
-  border-left-color: #34474b;
-  background: #223236;
-  color: #aebfba;
+  border-left-color: var(--night-line);
+  background: #202748;
+  color: var(--night-muted);
 }
 .code-sample-heading .copy-control:hover,
 .code-sample-heading .copy-control:focus-visible {
-  background: #2c4145;
+  background: var(--night-line);
   color: white;
 }
 .code-sample-heading .copy-control.copied {
@@ -542,9 +537,9 @@ code {
   display: block;
   width: 100%;
   height: 100%;
-  border: 1px solid #b9c7c4;
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
-  background: #dce4e3;
+  background: var(--inset);
   transition:
     background-color 120ms ease,
     border-color 120ms ease;
@@ -556,7 +551,7 @@ code {
   margin: 2px;
   border-radius: 50%;
   background: white;
-  box-shadow: 0 1px 3px rgba(24, 35, 41, 0.25);
+  box-shadow: 0 1px 3px rgba(22, 29, 54, 0.25);
   content: "";
   transition: transform 120ms ease;
 }
@@ -579,7 +574,7 @@ code {
   display: flex;
   justify-content: flex-end;
   padding: 18px 0;
-  border-top: 1px solid #c9d6d3;
+  border-top: 1px solid var(--border-strong);
 }
 .site-card-copy > small {
   display: block;

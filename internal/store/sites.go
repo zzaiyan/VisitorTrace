@@ -7,6 +7,7 @@ import (
 	"encoding/base32"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ type Site struct {
 	AcceptPageviews    bool
 	PublishPublic      bool
 	PublicLanguage     string
+	PublicHomeURL      string
 	DedupWindowDays    int
 	RetentionDays      int
 	RetentionUnlimited bool
@@ -32,6 +34,7 @@ type Site struct {
 }
 
 type CreateSiteParams struct {
+	Private            bool
 	Name               string
 	Timezone           string
 	AllowedOrigins     []string
@@ -40,10 +43,30 @@ type CreateSiteParams struct {
 	RetentionUnlimited bool
 }
 
+// DefaultTrackingSite binds one private site to this database. A missing
+// destination after an explicit deletion must not cause automatic recreation.
+func (s *Store) DefaultTrackingSite(ctx context.Context, origins []string) (string, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT value FROM service_meta WHERE key='default_tracking_site'`).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if err != sql.ErrNoRows {
+		return "", err
+	}
+	created, err := s.createSite(ctx, CreateSiteParams{Name: "VisitorTrace", Private: true, AllowedOrigins: origins}, true)
+	return created.ID, err
+}
+
 func (s *Store) CreateSite(ctx context.Context, params CreateSiteParams) (Site, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	return s.createSite(ctx, params, false)
+}
 
+func (s *Store) createSite(ctx context.Context, params CreateSiteParams, automatic bool) (Site, error) {
 	name := strings.TrimSpace(params.Name)
 	if name == "" || len(name) > 100 {
 		return Site{}, fmt.Errorf("site name must contain between 1 and 100 bytes")
@@ -96,8 +119,8 @@ func (s *Store) CreateSite(ctx context.Context, params CreateSiteParams) (Site, 
 		INSERT INTO sites (
 			id, name, timezone, allowed_origins, accept_pageviews, publish_public,
 			dedup_window_days, retention_days, retention_unlimited, hmac_key, created_at, updated_at
-		) VALUES (?, ?, ?, ?, 1, 1, ?, ?, ?, ?, ?, ?)
-	`, id, name, timezone, string(originJSON), dedupWindow, retention, boolInt(params.RetentionUnlimited), key, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano))
+		) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
+	`, id, name, timezone, string(originJSON), boolInt(!params.Private), dedupWindow, retention, boolInt(params.RetentionUnlimited), key, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano))
 	if err != nil {
 		return Site{}, fmt.Errorf("create Site: %w", err)
 	}
@@ -106,6 +129,11 @@ func (s *Store) CreateSite(ctx context.Context, params CreateSiteParams) (Site, 
 		VALUES (?, '1970-01-01', ?, ?)
 	`, id, dedupWindow, now.Format(time.RFC3339Nano)); err != nil {
 		return Site{}, fmt.Errorf("create Site deduplication rule: %w", err)
+	}
+	if automatic {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO service_meta(key,value) VALUES('default_tracking_site',?)`, id); err != nil {
+			return Site{}, fmt.Errorf("register self-tracking site: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Site{}, fmt.Errorf("commit create Site transaction: %w", err)
@@ -116,7 +144,7 @@ func (s *Store) CreateSite(ctx context.Context, params CreateSiteParams) (Site, 
 		Timezone:           timezone,
 		AllowedOrigins:     origins,
 		AcceptPageviews:    true,
-		PublishPublic:      true,
+		PublishPublic:      !params.Private,
 		PublicLanguage:     "auto",
 		DedupWindowDays:    dedupWindow,
 		RetentionDays:      retention,
@@ -129,7 +157,7 @@ func (s *Store) CreateSite(ctx context.Context, params CreateSiteParams) (Site, 
 }
 
 const selectSites = `SELECT id, name, timezone, allowed_origins, accept_pageviews, publish_public,
-		       dedup_window_days, retention_days, retention_unlimited, first_pageview_at, hmac_key, map_preset, public_language, created_at, updated_at
+		       dedup_window_days, retention_days, retention_unlimited, first_pageview_at, hmac_key, map_preset, public_language, public_home_url, created_at, updated_at
 		FROM sites`
 
 func (s *Store) GetSite(ctx context.Context, id string) (Site, error) {
@@ -143,7 +171,7 @@ func scanSite(row rowScanner) (Site, error) {
 	var firstPageview sql.NullString
 	var created, updated string
 	var key []byte
-	err := row.Scan(&result.ID, &result.Name, &result.Timezone, &originsJSON, &accept, &publish, &dedup, &retention, &retentionUnlimited, &firstPageview, &key, &result.MapPresetJSON, &result.PublicLanguage, &created, &updated)
+	err := row.Scan(&result.ID, &result.Name, &result.Timezone, &originsJSON, &accept, &publish, &dedup, &retention, &retentionUnlimited, &firstPageview, &key, &result.MapPresetJSON, &result.PublicLanguage, &result.PublicHomeURL, &created, &updated)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return Site{}, fmt.Errorf("Site not found: %w", err)
@@ -184,6 +212,7 @@ type UpdateSiteParams struct {
 	AcceptPageviews    bool
 	PublishPublic      bool
 	PublicLanguage     string
+	PublicHomeURL      string
 	DedupWindowDays    int
 	RetentionDays      int
 	RetentionUnlimited bool
@@ -219,6 +248,14 @@ func (s *Store) UpdateSite(ctx context.Context, id string, params UpdateSitePara
 	originJSON, err := json.Marshal(origins)
 	if err != nil {
 		return Site{}, fmt.Errorf("encode allowed origins: %w", err)
+	}
+	home := strings.TrimSpace(params.PublicHomeURL)
+	if home != "" {
+		link, err := url.Parse(home)
+		if err != nil || link.Hostname() == "" || link.User != nil || link.RawQuery != "" || link.Fragment != "" || strings.ContainsAny(home, "\\?#") || !(Site{AllowedOrigins: origins}).AllowsOrigin(link.Scheme+"://"+link.Host) {
+			return Site{}, fmt.Errorf("public homepage must use an allowed origin without credentials, query or fragment")
+		}
+		home = link.String()
 	}
 	nowTime := time.Now()
 	now := nowTime.UTC().Format(time.RFC3339Nano)
@@ -259,9 +296,9 @@ func (s *Store) UpdateSite(ctx context.Context, id string, params UpdateSitePara
 	_, err = tx.ExecContext(ctx, `
 		UPDATE sites
 		SET name = ?, timezone = ?, allowed_origins = ?, accept_pageviews = ?, publish_public = ?,
-		    dedup_window_days = ?, retention_days = ?, retention_unlimited = ?, public_language = ?, updated_at = ?
+		    dedup_window_days = ?, retention_days = ?, retention_unlimited = ?, public_language = ?, public_home_url = ?, updated_at = ?
 		WHERE id = ?
-	`, name, params.Timezone, string(originJSON), boolInt(params.AcceptPageviews), boolInt(params.PublishPublic), params.DedupWindowDays, params.RetentionDays, boolInt(params.RetentionUnlimited), params.PublicLanguage, now, id)
+	`, name, params.Timezone, string(originJSON), boolInt(params.AcceptPageviews), boolInt(params.PublishPublic), params.DedupWindowDays, params.RetentionDays, boolInt(params.RetentionUnlimited), params.PublicLanguage, home, now, id)
 	if err != nil {
 		return Site{}, fmt.Errorf("update Site: %w", err)
 	}

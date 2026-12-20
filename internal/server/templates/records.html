@@ -7,15 +7,31 @@
 <section class="section-block records-filter-section">
   <div class="section-heading"><div><h2>{{template "icon-filter"}} {{t "filters"}}</h2></div><a class="text-link" href="{{appPath "/admin/records"}}">{{t "clear_filters"}}</a></div>
   <form method="get" action="{{appPath "/admin/records"}}" class="records-filter">
+    {{if .Filters.LocalStart}}
+    <div class="local-dates">
+      <span>{{t "site_dates"}}</span>
+      <input type="date" aria-label="{{t "start_date"}}" name="local_start" value="{{.Filters.LocalStart}}" required>
+      <input type="date" aria-label="{{t "end_date"}}" name="local_end" value="{{.Filters.LocalEnd}}" required>
+    </div>
+    {{end}}
     <label class="field"><span>{{t "site_label"}}</span><select name="site_id"><option value="">{{t "all_sites"}}</option>{{range .Sites}}<option value="{{.ID}}" {{if selected $.Filters.SiteID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
     <label class="field"><span>{{t "time_range"}}</span><select name="period">
+      {{if .Filters.LocalStart}}<option value="local" selected>{{t "site_dates"}}</option>{{end}}
       <option value="">{{t "all"}}</option>
       <option value="24h" {{if eq .Filters.Period "24h"}}selected{{end}}>{{t "past_day"}}</option>
       <option value="7d" {{if eq .Filters.Period "7d"}}selected{{end}}>{{t "past_week"}}</option>
     </select></label>
     <label class="field quick-find"><span>{{t "quick_find"}}</span><input type="search" name="q" maxlength="128" value="{{.Filters.Search}}" spellcheck="false"></label>
-    <details class="advanced" {{if or .Filters.Hostname .Filters.Path .Filters.IP .Filters.Digest .Filters.Country .Filters.Region .Filters.City .Filters.Browser .Filters.OS .Filters.Method (ne .Filters.Limit 100) (and (not .Filters.Period) (or .Filters.From .Filters.To))}}open{{end}}>
-      <summary>{{t "advanced_filters"}}</summary>
+    <details class="advanced" {{if not .Filters.LocalStart}}{{if or .Filters.Hostname .Filters.Path .Filters.IP .Filters.Digest .Filters.Country .Filters.Region .Filters.City .Filters.Browser .Filters.OS .Filters.Method (ne .Filters.Limit 100) (and (not .Filters.Period) (or .Filters.From .Filters.To))}}open{{end}}{{end}}>
+      <summary>{{t "advanced_filters"}}
+        {{if .Filters.LocalStart}}
+        <span class="filter-caption">
+          {{with .Filters.Path}}{{.}}{{end}}{{with .Filters.Hostname}}{{.}}{{end}}
+          {{with .Filters.Browser}}{{.}}{{end}}{{with .Filters.OS}}{{.}}{{end}}
+          {{with .Filters.Country}}{{.}}{{end}} {{with .Filters.Region}}{{.}}{{end}} {{with .Filters.City}}{{.}}{{end}}
+        </span>
+        {{end}}
+      </summary>
       <div class="records-filter">
         <label class="field"><span>{{t "from_utc"}}</span><input type="datetime-local" name="from" step="any" value="{{if not .Filters.Period}}{{inputTime .Filters.From}}{{end}}"></label>
         <label class="field"><span>{{t "to_utc"}}</span><input type="datetime-local" name="to" step="any" value="{{if not .Filters.Period}}{{inputTime .Filters.To}}{{end}}"></label>

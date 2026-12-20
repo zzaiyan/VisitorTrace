@@ -105,10 +105,6 @@
 .restore-panel-single {
   display: block;
 }
-.status.success {
-  background: #e3f8f1;
-  color: var(--accent-strong);
-}
 .status.failed {
   background: #f6dfdb;
   color: var(--danger);
@@ -171,10 +167,10 @@
   right: 0;
   width: min(430px, calc(100vw - 32px));
   padding: 17px 18px 16px;
-  border: 1px solid #c5d2cf;
+  border: 1px solid var(--border-strong);
   background: white;
   color: var(--ink);
-  box-shadow: 0 12px 30px rgba(24, 35, 41, 0.16);
+  box-shadow: 0 12px 30px rgba(22, 29, 54, 0.16);
   cursor: default;
 }
 .url-override-panel::before {
@@ -183,8 +179,8 @@
   right: 18px;
   width: 10px;
   height: 10px;
-  border-top: 1px solid #c5d2cf;
-  border-left: 1px solid #c5d2cf;
+  border-top: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
   background: white;
   content: "";
   transform: rotate(45deg);
@@ -255,7 +251,7 @@
   padding: 8px 9px;
   overflow-wrap: anywhere;
   border: 1px solid var(--line);
-  background: #f3f7f5;
+  background: var(--paper);
   color: var(--accent-strong);
   font-size: 10px;
   line-height: 1.4;
@@ -308,7 +304,7 @@
 .settings-overview-card:focus-visible {
   border-color: var(--accent);
   outline: none;
-  box-shadow: 0 3px 14px #1c4e3b17;
+  box-shadow: 0 3px 14px #2822aa16;
 }
 .settings-overview-card strong {
   font-size: 15px;
@@ -341,7 +337,7 @@
   border: 1px solid #cfae69;
   border-radius: 6px;
   background: #fffaf0;
-  box-shadow: 0 8px 32px #1c242b2c;
+  box-shadow: 0 8px 32px #161d362c;
   color: var(--ink);
 }
 .restart-pending .workspace {
@@ -410,9 +406,9 @@
   gap: 18px;
   margin-top: 4px;
   padding: 18px 20px;
-  border-top: 1px solid #c9d6d3;
-  border-bottom: 1px solid #c9d6d3;
-  background: #f2f6f4;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--paper);
 }
 .configuration-action-copy {
   flex: 1 1 220px;
@@ -667,7 +663,7 @@
 .geoip-dataset-draft {
   border-style: dashed;
   border-color: var(--accent);
-  background: #f9fcfa;
+  background: var(--paper);
 }
 .geoip-dataset-removing {
   opacity: 0.65;
@@ -677,7 +673,7 @@
   margin-top: 14px;
   padding: 11px 12px;
   border: 1px solid var(--line);
-  background: #f8faf9;
+  background: var(--paper);
 }
 .geoip-dataset-editor > summary {
   cursor: pointer;
@@ -717,7 +713,7 @@
   margin-top: 16px;
   padding: 14px 16px;
   border: 1px solid var(--line);
-  background: #f3f7f4;
+  background: var(--paper);
 }
 .geoip-config-save span {
   color: var(--muted);
@@ -729,7 +725,7 @@
   min-width: 0;
   border: 1px solid var(--line);
   border-top: 0;
-  background: #f5f8f6;
+  background: var(--paper);
   font-size: 11px;
 }
 .task-summary > span {
@@ -779,7 +775,7 @@
   overflow: auto;
   padding: 11px;
   border: 1px solid var(--line);
-  background: #f2f5f3;
+  background: var(--inset);
   color: var(--muted);
   font-weight: 400;
   white-space: nowrap;

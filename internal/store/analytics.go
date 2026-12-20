@@ -37,6 +37,7 @@ type PublicAnalyticsData struct {
 	ActiveDays                         int
 	WindowDays                         int
 	Daily                              []DailyMetric
+	Previous                           []DailyMetric
 	Hostnames                          []AnalyticsMetric
 	Countries                          []AnalyticsMetric
 	Cities                             []AnalyticsMetric
@@ -105,7 +106,26 @@ func (s *Store) AdminAnalytics(ctx context.Context, siteID, startDate, endDate s
 	return s.analyticsData(ctx, site, startDate, endDate, true)
 }
 
-func (s *Store) analyticsData(ctx context.Context, site Site, startDate, endDate string, includePaths bool) (PublicAnalyticsData, error) {
+// PreviousPeriod only reads daily totals. All date arithmetic is on local
+// calendar keys, so an offset change never shortens or lengthens the range.
+func (s *Store) PreviousPeriod(ctx context.Context, a PublicAnalyticsData) ([]DailyMetric, error) {
+	start, err := time.Parse(time.DateOnly, a.StartDate)
+	if err != nil {
+		return nil, err
+	}
+	first := start.AddDate(0, 0, -len(a.Daily))
+	if first.Year() < 1 {
+		return nil, nil
+	}
+	from, to := first.Format(time.DateOnly), start.AddDate(0, 0, -1).Format(time.DateOnly)
+	rows, err := s.readDailyMetrics(ctx, a.SiteID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return calendarDays(from, to, rows), nil
+}
+
+func (s *Store) analyticsData(ctx context.Context, site Site, startDate, endDate string, admin bool) (PublicAnalyticsData, error) {
 	siteID := site.ID
 	var err error
 	startDate, endDate, err = analyticsDates(site.Timezone, startDate, endDate)
@@ -120,7 +140,7 @@ func (s *Store) analyticsData(ctx context.Context, site Site, startDate, endDate
 		       COUNT(DISTINCT CASE WHEN dimension_kind='path' THEN dimension_value END)
 		FROM daily_aggregates WHERE site_id=? AND local_date BETWEEN ? AND ?
 		  AND (dimension_kind='country' OR (? AND dimension_kind='path'))
-	`, siteID, startDate, endDate, includePaths).Scan(&result.CountryCount, &result.CountryPV, &result.PathCount); err != nil {
+	`, siteID, startDate, endDate, admin).Scan(&result.CountryCount, &result.CountryPV, &result.PathCount); err != nil {
 		return PublicAnalyticsData{}, fmt.Errorf("read Analytics coverage: %w", err)
 	}
 	if err := s.DB.QueryRowContext(ctx, `SELECT window_days FROM site_deduplication_rules
@@ -147,6 +167,9 @@ func (s *Store) analyticsData(ctx context.Context, site Site, startDate, endDate
 		{kind: "browser", out: &result.Browsers},
 		{kind: "os", out: &result.OperatingSystems},
 	} {
+		if !admin && target.kind != "country" {
+			continue
+		}
 		items, err := s.readDimensionMetrics(ctx, siteID, startDate, endDate, target.kind)
 		if err != nil {
 			return PublicAnalyticsData{}, err
@@ -169,7 +192,7 @@ func (s *Store) analyticsData(ctx context.Context, site Site, startDate, endDate
 	for _, point := range result.MapPoints {
 		result.MappedPV += point.Pageviews
 	}
-	if includePaths {
+	if admin {
 		result.Paths, err = s.readDimensionMetrics(ctx, siteID, startDate, endDate, "path")
 		if err != nil {
 			return PublicAnalyticsData{}, err

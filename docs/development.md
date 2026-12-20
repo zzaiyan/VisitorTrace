@@ -6,7 +6,7 @@ This guide is for contributors working on VisitorTrace or integrating its deploy
 
 ## Design Boundary
 
-VisitorTrace is a single-process Go service. Production uses a Go executable and SQLite. Location providers can use local MMDB or xdb files, online services, or both. It does not require Node.js, Redis, a message broker, or a separate task service. The Admin Console and Public Analytics are server-rendered, and browser assets are embedded in the executable.
+VisitorTrace is a single-process Go service. Production uses a Go executable and SQLite. Location providers can use local MMDB or xdb files, online services, or both. It does not require Node.js, Redis, a message broker, or a separate task service. The Admin Console and Visitor Overview are server-rendered, and browser assets are embedded in the executable.
 
 Package responsibilities:
 
@@ -92,9 +92,9 @@ The hostname is stored on each Pageview Record and added to the durable aggregat
 
 Manual record geolocation refresh runs as a background task. It reads distinct retained IPs and resolves them before taking the Store write lock, so slow online services do not block Pageview collection. Once lookup is complete, one SQLite transaction updates retained records in batches and rebuilds country, region, and city aggregates for Site-local dates that still have detailed rows. Records collected during lookup are included before the transaction starts. UV reconstruction uses the deduplication rule effective on each row's date and the stored hostname scope. Dates without retained rows and all non-geographic aggregates remain unchanged. Existing visitor registrations are preserved; registrations reconstructed for active geographic windows are added so later ingestion does not recount them. Invalid stored IPs retain their old geography, while valid addresses without a current match are cleared. The HTTP layer reports in-memory task progress to an authenticated status endpoint, excludes concurrent refreshes, and invalidates the Site map cache only after commit.
 
-Public and administrative aggregate queries share Site-local date boundaries. Public queries first enforce publication state and never read the path family; authenticated administrative queries can read path aggregates even when publication is disabled. The Site detail page obtains its all-history map through `AdminMapData`, independent of publication state, and sends only map points and labels to the browser. The analytics bundle initializes trend and map charts independently so this map-only view reuses the same ECharts implementation as Public Analytics. Browser JSON is generated only from already-authorized aggregates and contains no individual records, original IPs, or Visitor Digests.
+Both reports use site-local calendar dates. Public reports check publication status and expose summary, geography, and trend data. Only administrator reports load paths, hostnames, browser and OS rankings, and prior-period comparisons.
 
-Hostname aggregates are non-sensitive and are available to both Public Analytics and Admin Analytics. Administrative Pageview filters and CSV exports include the stored hostname; aggregate exports accept the `hostname` dimension.
+Schema 13 adds an optional `public_home_url` to sites. It defaults to an empty string. Back up before upgrading. Older binaries cannot open the migrated database directly. Omitting `self_tracking_site_id` or using `auto` provisions a private site on startup. Its ID is stored in `service_meta`. An explicit empty string disables it. The overview uses the manual tracker in `web/self-tracking.js`.
 
 `serve` starts a lightweight maintenance loop that runs on startup and hourly. `visitortrace maintenance` exposes the same cleanup flow for diagnostics and external schedulers. Every deletion transaction has a bounded batch size; `operation_status` retains the latest maintenance outcome for the operational dashboard. A Site with `retention_unlimited` skips only Pageview Record deletion. Its completed visitor registrations are still cleaned, and the global Administrator-session cleanup always runs.
 
@@ -116,7 +116,7 @@ Embedded Admin CSS and analytics JavaScript URLs carry a revision derived from t
 
 The effective Public Map Options `CacheKey` is namespaced by Site ID. The in-memory LRU has a five-minute TTL, at most 256 variants per Site, and a 32 MiB global SVG-body budget; an in-process flight coalesces misses for one key. Map Preset updates, Site resets, and deletions advance the Site cache generation so a stale in-flight render cannot repopulate invalidated data.
 
-The SVG renderer stores the basemap once in `<defs>` and places the two Bering-seam copies with `<use>`. A clipped `visitortrace-map-content` group contains both the basemap and `visitortrace-marker-layer` while isolating them from the title and statistics bands. Marker groups retain native `<title>` elements for standalone SVGs and add escaped city/country/PV/UV attributes for interactive consumers. `GET /embed/widget?site_id=...` renders that SVG inline in a cacheable, sandbox-compatible HTML document with no external runtime dependencies. The document supplies pointer, focus, and touch marker details, links to Public Analytics, and validated preset dimensions through `postMessage`; it intentionally has no pan, zoom, Reset control, or map-control registry. The frame renderer derives the Public Analytics route itself for both deployed and Administrator-preview Widgets. Native anchor drag is disabled, while a movement threshold cancels the resulting click without pointer capture or map transforms. The frame never ingests a Pageview. `widget.js` collects the parent hostname/path and mounts the lazy iframe, while the separated `tracker.js` and `map.js` endpoints enable those two responsibilities independently. Both display loaders accept resize messages only from their own iframe's `contentWindow`.
+The SVG renderer stores the basemap once in `<defs>` and places the two Bering-seam copies with `<use>`. A clipped `visitortrace-map-content` group contains both the basemap and `visitortrace-marker-layer` while isolating them from the title and statistics bands. Marker groups retain native `<title>` elements for standalone SVGs and add escaped city/country/PV/UV attributes for interactive consumers. `GET /embed/widget?site_id=...` renders that SVG inline in a cacheable, sandbox-compatible HTML document with no external runtime dependencies. The document supplies pointer, focus, and touch marker details, links to Visitor Overview, and validated preset dimensions through `postMessage`; it intentionally has no pan, zoom, Reset control, or map-control registry. The frame renderer derives the Visitor Overview route itself for both deployed and Administrator-preview Widgets. Native anchor drag is disabled, while a movement threshold cancels the resulting click without pointer capture or map transforms. The frame never ingests a Pageview. `widget.js` collects the parent hostname/path and mounts the lazy iframe, while the separated `tracker.js` and `map.js` endpoints enable those two responsibilities independently. Both display loaders accept resize messages only from their own iframe's `contentWindow`.
 
 ECharts analysis maps outside the Widget expose `element.visitorTraceMapControls`, emit the bubbling `visitortrace:map-controls-ready` event, and use the built-in Reset action as the first consumer of that extension contract. The lightweight iframe Widget does not expose this interface. The Administrator-only `/admin/sites/{siteID}/preset-preview` endpoint renders the same Widget document from `AdminMapData`, allowing live preview for private Sites without weakening public publication checks.
 
@@ -151,15 +151,15 @@ A production binary with self-update enabled can still be built locally:
 
 ```sh
 make build \
-  VERSION=0.5.0 \
+  VERSION=0.6.0 \
   UPDATE_PUBLIC_KEY="BASE64_RAW_ED25519_PUBLIC_KEY"
 ```
 
 Releases use semantic-version tags. Once CI on `main` is green, create and push a tag:
 
 ```sh
-git tag -a v0.5.0 -m "VisitorTrace v0.5.0"
-git push origin v0.5.0
+git tag -a v0.6.0 -m "VisitorTrace v0.6.0"
+git push origin v0.6.0
 ```
 
 `.github/workflows/release.yml` reruns the tests, builds `visitortrace-<version>-linux-amd64` and `visitortrace-<version>-linux-arm64` with `CGO_ENABLED=0`, and embeds the version, commit, build time, database schema, and public key. It derives SHA-256 digests, sizes, and the update manifest from the actual files, then verifies the result with the final public key. Each Release also carries the unmodified GPL text and a source archive generated from the same tagged commit; all files are covered by `checksums.txt`. Verified assets are uploaded to a draft Release and published only after every step succeeds. A rerun can refresh that draft but cannot overwrite an already published release. SemVer tags containing `-` become prereleases and do not replace the stable `releases/latest` target.
@@ -168,10 +168,10 @@ To generate a manifest locally:
 
 ```sh
 go run ./tools/release-manifest generate \
-  --version 0.5.0 \
+  --version 0.6.0 \
   --published-at 2026-12-20T00:00:00Z \
-  --asset linux-amd64=dist/visitortrace-0.5.0-linux-amd64 \
-  --asset linux-arm64=dist/visitortrace-0.5.0-linux-arm64 \
+  --asset linux-amd64=dist/visitortrace-0.6.0-linux-amd64 \
+  --asset linux-arm64=dist/visitortrace-0.6.0-linux-arm64 \
   --output manifest.unsigned.json
 
 go run ./tools/release-manifest sign \

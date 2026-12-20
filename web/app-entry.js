@@ -434,10 +434,16 @@ import { installConsole } from "./console.js";
       start.max = end.value;
     }
     if (!form.matches(".records-filter")) return;
+    const local = form.querySelector(".local-dates");
+    if (local && (field.name === "period" || field.name === "site_id")) {
+      if (field.name === "site_id" && !field.value) form.elements.period.value = "";
+      local.hidden = form.elements.period.value !== "local";
+      local.querySelectorAll("input").forEach(input => { input.disabled = local.hidden; });
+    }
     if (field.name === "period" && field.value) {
       form.elements.from.value = form.elements.to.value = "";
     } else if (field.name === "from" || field.name === "to") {
-      form.elements.period.value = "";
+      if (form.elements.period.value !== "local") form.elements.period.value = "";
     }
   });
 }());

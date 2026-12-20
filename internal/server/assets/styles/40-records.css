@@ -20,7 +20,7 @@
   padding: 13px 16px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #f0f6f3;
+  background: var(--tint);
   font-size: 13px;
 }
 .record-geoip-progress strong {
@@ -83,7 +83,7 @@ th {
 }
 td {
   padding: 13px 14px;
-  border-bottom: 1px solid #edf1ef;
+  border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
 tbody tr:last-child td {
@@ -104,8 +104,8 @@ tbody tr:hover {
   display: inline-block;
   min-width: 42px;
   padding: 4px 7px;
-  border: 1px solid #b9ccc6;
-  background: #edf5f1;
+  border: 1px solid #c7c8fa;
+  background: var(--tint);
   color: var(--accent-strong);
   font-size: 9px;
   font-weight: 800;

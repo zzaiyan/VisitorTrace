@@ -21,7 +21,7 @@ const fs = require("node:fs");
       const col = ctx.createLinearGradient(0, 0, 820, 300);
       col.addColorStop(0, "#797dff");
       col.addColorStop(0.55, "#958fff");
-      col.addColorStop(1, "#5ebcea");
+      col.addColorStop(1, "#87a9ff");
       ctx.fillStyle = col;
       for (let x = 0; x < 1000; x += 5.5)
         for (let y = 0; y < 417; y += 5.5) {
@@ -63,13 +63,13 @@ const fs = require("node:fs");
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.quadraticCurveTo((x + u) * 0.5 + (y - v) * 0.35, Math.min(y, v) - l, u, v);
-        ctx.strokeStyle = "#9cdeffac";
+        ctx.strokeStyle = "#bdc7ffac";
         ctx.lineWidth = 1;
         ctx.stroke();
       }
       for (const [i, c] of pins.entries()) {
         let [x, y] = xy(...c);
-        const fill = [0, 3, 5, 7, 2].includes(i) ? "#50ffdb" : "#fff";
+        const fill = [0, 3, 5, 7, 2].includes(i) ? "#ffd079" : "#fff";
         for (const [r, a] of [
           [19, 0.09],
           [11, 0.2],
@@ -96,7 +96,7 @@ img{position:absolute;right:30px;top:16px;width:785px}
 div.title{position:absolute;left:78px;top:91px;display:flex;align-items:center;gap:23px;font-size:76px;font-weight:700;letter-spacing:-4px}svg{width:82px}
 p{position:absolute;left:82px;top:195px;margin:0;font-size:31px;font-weight:400;color:#dfdffc;letter-spacing:-.75px}
 footer{position:absolute;top:286px;left:83px;font:600 16px monospace;letter-spacing:2.3px;display:flex;align-items:center;gap:15px;color:#aab5e8}
-i{display:block;width:8px;height:8px;background:#63ffdb;border-radius:50%;box-shadow:0 0 0 6px #63ffdb15}
+i{display:block;width:8px;height:8px;background:#ffd079;border-radius:50%;box-shadow:0 0 0 6px #ffd07915}
 </style><div class="grid"></div><img src="data:image/webp;base64,${atlas}"><div class="title">${mark}VisitorTrace</div><p>Self-hosted visitor maps &amp; analytics</p><footer><i></i> GO &nbsp; / &nbsp; SQLITE &nbsp; / &nbsp; ONE BINARY</footer>`);
     await page.screenshot({ path: "docs/images/banner.png", scale: "css" });
   } finally {

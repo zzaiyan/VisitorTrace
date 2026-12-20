@@ -9,20 +9,21 @@ import (
 )
 
 type PageviewFilters struct {
- Search string
-	SiteID           string
-	OccurredFrom     *time.Time
-	OccurredTo       *time.Time
-	Hostname         string
-	Path             string
-	OriginalIP       string
-	VisitorDigest    []byte
-	CountryCode      string
-	RegionCode       string
-	City             string
-	Browser          string
-	OperatingSystem  string
-	CollectionMethod string
+	LocalStart, LocalEnd string
+	Search               string
+	SiteID               string
+	OccurredFrom         *time.Time
+	OccurredTo           *time.Time
+	Hostname             string
+	Path                 string
+	OriginalIP           string
+	VisitorDigest        []byte
+	CountryCode          string
+	RegionCode           string
+	City                 string
+	Browser              string
+	OperatingSystem      string
+	CollectionMethod     string
 }
 
 type PageviewCursor struct {
@@ -116,12 +117,18 @@ func pageviewRecordQuery(filters PageviewFilters) (string, []any) {
 		query += " AND " + condition
 		args = append(args, value)
 	}
-	if filters.Search!="" {
-  query+=" AND (instr(lower(p.path),lower(?))>0 OR instr(lower(p.city),lower(?))>0 OR instr(lower(p.original_ip),lower(?))>0)"
-  args=append(args,filters.Search,filters.Search,filters.Search)
- }
- if filters.SiteID != "" {
+	if filters.Search != "" {
+		query += " AND (instr(lower(p.path),lower(?))>0 OR instr(lower(p.city),lower(?))>0 OR instr(lower(p.original_ip),lower(?))>0)"
+		args = append(args, filters.Search, filters.Search, filters.Search)
+	}
+	if filters.SiteID != "" {
 		add("p.site_id = ?", filters.SiteID)
+	}
+	if filters.LocalStart != "" {
+		add("p.local_date >= ?", filters.LocalStart)
+	}
+	if filters.LocalEnd != "" {
+		add("p.local_date <= ?", filters.LocalEnd)
 	}
 	if filters.OccurredFrom != nil {
 		add("julianday(p.occurred_at) >= julianday(?)", filters.OccurredFrom.UTC().Format(time.RFC3339Nano))

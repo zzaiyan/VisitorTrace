@@ -207,6 +207,9 @@ func runServe(args []string) int {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	app := server.New(cfg, st, logger)
 	app.ConfigPath = *configPath
+	if err := app.PrepareSelfTracking(ctx); err != nil {
+		logger.Warn("could not provision self-tracking site", "error", err)
+	}
 	defer app.CloseGeoIP()
 	selectedDatasets := cfg.SelectedGeoIPDatasets()
 	attachResolver := func(dataset config.GeoIPDataset, resolver *geoip.Resolver) {

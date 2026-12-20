@@ -35,15 +35,15 @@ make build
 
 ## 安装发布版
 
-正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.5.0` 的 AMD64 版本：
+正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.6.0` 的 AMD64 版本：
 
 ```sh
-grep ' visitortrace-0.5.0-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.5.0-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.6.0-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.6.0-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-实际安装时将 `0.5.0` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
+实际安装时将 `0.6.0` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
 
 ## 初始化
 
@@ -96,21 +96,35 @@ install -Dm700 visitortrace-0.5.0-linux-amd64 "$HOME/.local/bin/visitortrace"
 
 - Admin Console：`/admin/login`
 - 站点管理：`/admin/sites`
-- Public Analytics：`/public/<SITE-ID>/analytics`
+- 访客概览：`/public/<SITE-ID>/analytics`
 - Public Map：`/api/v1/sites/<SITE-ID>/map.svg`
 - 健康检查：`/health/live`、`/health/ready`
 
 如果 Base URL 包含路径，请在以上各路由前加上该路径。
 
-Admin Console 可管理 Site 设置、Pageview 接收和公开状态、Map Preset，并查看原始 IP、路径、浏览器、操作系统和 Visitor Digest。Public Analytics 只展示聚合统计。
+Admin Console 可管理 Site 设置、Pageview 接收和公开状态、Map Preset，并查看原始 IP、路径、浏览器、操作系统和 Visitor Digest。访客概览 只展示聚合统计。
 
 站点管理使用独立的 `/admin/sites` 列表，新建 Site 是列表中的单独操作。每个 Site 页面按全部历史的可交互访客地图、接入代码、站点设置、Map Preset、最近记录和危险操作组织；地图读取管理员权限下的聚合数据，即使 Site 已关闭公开展示仍可使用。站点设置进一步分为基本信息与 Allowed Origins、统计与保留规则、采集与公开控制。精简后的最近记录最多读取 8 条，仅保留时间、采集方式、访问页面、位置、客户端和原始 IP；点击“查看该站点全部记录”会进入完整版访问明细，并自动选中当前 Site。
 
-Public Analytics 的日期范围会同时作用于 PV/UV 摘要、趋势、地理地图和各维度表格。支持今天、7/30/90 天、全部及自定义日期；启用 JavaScript 时，趋势图可缩放，地图可平移和缩放，左下角 Reset 控件可恢复初始位置与比例。脚本不可用时会自动保留同一日期范围的服务端 SVG 地图和基础趋势图。
+### 访客概览与访问分析
 
-Site 管理页的“聚合分析”使用相同日期范围和交互组件，并额外展示 Path 聚合；该页面受管理员 Session 保护，即使 Site 已关闭公开展示仍可使用。Path 聚合不会出现在 Public Analytics。
+**访客概览**面向读者，默认展示全部历史，可切换近 30 天或 90 天。页面展示地图、城市与国家或地区排名及简要趋势。旧的 7 天链接仍可访问。按天和自定义日期查询仅供后台使用。旧版带 `start` 和 `end` 参数的备用 SVG 地址请改用 `analytics-map.svg?range=30d`、`90d` 或 `all`。
 
-后台默认使用简体中文，语言开关会把中文、日语或英文偏好保存在浏览器中。每个 Site 可把 Public Analytics 默认语言设为“自动”、简体中文、日语或英文；自动模式按访客带权重的 `Accept-Language` 偏好选择语言。公开页的语言开关以及 `lang=zh-CN`、`lang=ja`、`lang=en` URL 参数可覆写默认值。Map Preset 中的 SVG 标题和 PV/UV 标签不随界面语言自动改写。
+在「站点设置」填写「公开页返回链接」即可显示“返回网站”。只允许填写已配置来源下的 HTTP 或 HTTPS 地址，不含凭据、查询参数或锚点。留空不会从采集白名单推断网站地址。
+
+**访问分析**面向管理员。默认查看近 30 天，可选今天、7 天、90 天、全部历史或自定义日期。上期是紧邻当前区间之前的相同天数，包含当前日时，今天的数据可能还不完整。上期为零而本期有数据时显示“新增”。勾选「对比上期」以虚线叠加上期数据。全部历史不做环比。
+
+点击路径、域名、浏览器、操作系统、国家或城市可打开对应明细，保留站点本地起止日期。城市按名称及代表位置的国家和地区筛选，历史地名合并与明细过期可能使两处条数不同。选择导出维度后点击「导出统计 CSV」可导出当前区间的每日聚合，不受前 12 名限制。明细 CSV 在访问明细页面导出。
+
+### 统计访迹自身的公开页面
+
+1. 进入「管理员设置 → 服务配置」，先核对公开 Base URL。反向代理需正确传递访问域名和协议。
+2. 首次启动会自动创建一个私有 VisitorTrace 站点。部署在反向代理后时，请确认这个站点的允许来源包含公开域名。程序根据公开 Base URL 或本机监听地址设置初始来源。可以在「公开页面访问统计」中更换目标。保存后立即生效。新站点默认时区为 Asia/Shanghai，明细保留 30 天。
+3. 通过目标站点的「访问分析」查看公开页的访问量。切回「关闭」停止后续采集，已有数据保留。若目标站点删除、公开、暂停接收或不再允许当前来源，将停止加载采集脚本。
+
+此功能默认开启。只记录浏览器直接打开的公开概览及完整刷新，切换语言、筛选日期、后台操作、嵌入地图及图片加载均不会增加自统计。保存的路径不含查询字符串和锚点。采集沿用普通站点的浏览器标识、IP 记录和定位设置。公开页启用时会提示读者。
+
+后台默认使用简体中文，语言开关会把中文、日语或英文偏好保存在浏览器中。每个 Site 可把 访客概览 默认语言设为“自动”、简体中文、日语或英文；自动模式按访客带权重的 `Accept-Language` 偏好选择语言。公开页的语言开关以及 `lang=zh-CN`、`lang=ja`、`lang=en` URL 参数可覆写默认值。Map Preset 中的 SVG 标题和 PV/UV 标签不随界面语言自动改写。
 
 管理总览优先显示今日浏览量和访客、昨日浏览量、今日活跃站点和近七天趋势。每个站点按自己的时区划分日期，今日至少收到一次访问的站点计为活跃。点击站点名进入统计分析，也可直接查看访问明细。最近访问时间取自仍在保留期内的明细。
 
@@ -222,7 +236,7 @@ document.addEventListener("astro:after-swap", () => {
 
 ## Map Preset 与 URL 覆写
 
-后台支持尺寸、标题、PV/UV 标签、字体大小、显示内容、背景、陆地、边界、文字、标记颜色和标记指标。实时预览可在交互式 Widget 与 Image fallback 之间切换，无需先保存。Widget 预览与正式接入一致：悬停或聚焦圆点显示详情，触屏设备先展示详情，点击后进入 Public Analytics。拖动尝试既不会移动地图或触发跳转，也不会影响后续悬停和点击。Widget 有意不提供平移、缩放和 Reset；完整的 Public Analytics 与 Admin Analytics 地图继续保留这些高级交互。私有 Site 通过管理员专用端点获得相同的 Widget 行为，但只有开启公开展示后，其 Public Analytics 链接才可访问。宽度和高度旁的自动按钮会根据当前标题、统计栏和字体大小计算保持世界地图投影比例所需的另一维度。
+后台支持尺寸、标题、PV/UV 标签、字体大小、显示内容、背景、陆地、边界、文字、标记颜色和标记指标。实时预览可在交互式 Widget 与 Image fallback 之间切换，无需先保存。Widget 预览与正式接入一致：悬停或聚焦圆点显示详情，触屏设备先展示详情，点击后进入 访客概览。拖动尝试既不会移动地图或触发跳转，也不会影响后续悬停和点击。Widget 有意不提供平移、缩放和 Reset；完整的 访客概览 与 Admin Analytics 地图继续保留这些高级交互。私有 Site 通过管理员专用端点获得相同的 Widget 行为，但只有开启公开展示后，其 访客概览 链接才可访问。宽度和高度旁的自动按钮会根据当前标题、统计栏和字体大小计算保持世界地图投影比例所需的另一维度。
 
 底图内嵌社区数据 `@surbowl/world-geo-json-zh` 2.1.5，国家和区域名称统一使用英语。数据中台湾包含在中国几何内，并保留钓鱼岛、赤尾屿、南海诸岛和十段线。SVG 与交互地图使用同一套国家几何，跨越 ±180° 的同国多边形会拼合，避免出现内部描边。底图不包含南极洲，左右接缝位于白令海峡附近的 `170°W`。来源和使用条款见[第三方声明](../THIRD_PARTY_NOTICES.zh-CN.md)。
 
@@ -336,7 +350,7 @@ VisitorTrace 在启动时检查，并每 24 小时再次检查。DB-IP 与 IP2Lo
 
 已有安装不需要重新执行 `init` 即可切换后端：进入“管理员设置 > GeoIP”，按需填写新凭证并保存配置，然后从“维护与更新”页底部主动重启。此前保存的凭证会留在受保护配置中，以供后续切换使用。手动更新模式下，现有数据集的离线下载源和凭证变更可供下一次手动检查直接使用。
 
-GeoIP 不可用时，服务仍可启动并显示已有聚合与底图，但 `/health/ready` 返回不可用，新 Pageview 不会获得地理位置。地图悬浮提示、后台预览和 Public Analytics 的定位来源说明共用一次“IP geolocation by”，并列显示当前生效方案中的国内外主服务及交叉校验主服务；备用库不列出。DB-IP 特有的区县层级清理仅用于 DB-IP。各来源返回的城市名称会匹配内置的全局地名索引，常见中英文别名使用一致英文名称；一级行政区名称会解析为标准代码，只有城市的记录也可补齐可用代码。未匹配名称保留原样。城市统计和地图标记会按该索引归一化名称；只有参与合并的记录均有坐标，且任意两点相距不超过 80 公里，才合为一个城市。地图采用访问量最多的位置作为标记坐标；无坐标的分组不会绕过距离校验。同名但相距较远的城市保持独立。城市 UV 由各位置分组的已有计数相加，同一访客跨定位源或位置分组时可能重复计数；已清理原始记录的历史 UV 无法回溯精确去重。
+GeoIP 不可用时，服务仍可启动并显示已有聚合与底图，但 `/health/ready` 返回不可用，新 Pageview 不会获得地理位置。地图悬浮提示、后台预览和 访客概览 的定位来源说明共用一次“IP geolocation by”，并列显示当前生效方案中的国内外主服务及交叉校验主服务；备用库不列出。DB-IP 特有的区县层级清理仅用于 DB-IP。各来源返回的城市名称会匹配内置的全局地名索引，常见中英文别名使用一致英文名称；一级行政区名称会解析为标准代码，只有城市的记录也可补齐可用代码。未匹配名称保留原样。城市统计和地图标记会按该索引归一化名称；只有参与合并的记录均有坐标，且任意两点相距不超过 80 公里，才合为一个城市。地图采用访问量最多的位置作为标记坐标；无坐标的分组不会绕过距离校验。同名但相距较远的城市保持独立。城市 UV 由各位置分组的已有计数相加，同一访客跨定位源或位置分组时可能重复计数；已清理原始记录的历史 UV 无法回溯精确去重。
 
 ## 备份与恢复
 
@@ -429,7 +443,7 @@ visitortrace update apply --config "$HOME/.config/visitortrace/config.json"
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.5.0-linux-amd64 \
+  --binary ./visitortrace-0.6.0-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

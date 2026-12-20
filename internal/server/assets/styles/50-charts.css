@@ -61,22 +61,22 @@
   height: 25px;
   place-items: center;
   padding: 0;
-  border: 1px solid rgba(91, 110, 108, 0.45);
+  border: 1px solid rgba(83, 94, 134, 0.45);
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.94);
-  color: #34484a;
-  box-shadow: 0 1px 5px rgba(18, 28, 30, 0.14);
+  color: var(--ink);
+  box-shadow: 0 1px 5px rgba(22, 29, 54, 0.14);
   cursor: pointer;
 }
 .map-control:hover,
 .map-control:focus-visible {
   border-color: var(--accent);
-  background: #f3f8f6;
+  background: var(--paper);
   color: var(--accent-strong);
   outline: none;
 }
 .map-control:focus-visible {
-  box-shadow: 0 0 0 2px rgba(47, 101, 90, 0.25);
+  box-shadow: 0 0 0 2px rgba(81, 70, 216, 0.25);
 }
 .map-control svg {
   width: 13px;

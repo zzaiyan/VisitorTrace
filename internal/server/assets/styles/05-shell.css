@@ -19,7 +19,7 @@
   top: 0;
   height: 100dvh;
   overflow: auto;
-  background: radial-gradient(ellipse at 30% -10%, #252354, transparent 52%), #11152e;
+  background: radial-gradient(ellipse at 30% -10%, #252354, transparent 52%), var(--night);
   color: white;
 }
 .brand {
@@ -154,7 +154,7 @@
   display: grid;
   place-items: center;
   padding: 78px 24px;
-  background: radial-gradient(ellipse at 60% 35%, #e6e8ff, transparent 64%), #f5f7fc;
+  background: radial-gradient(ellipse at 60% 35%, #e6e8ff, transparent 64%), var(--paper);
 }
 .login-layout {
   display: grid;
@@ -170,7 +170,7 @@
 .welcome {
   position: relative;
   min-height: 490px;
-  background: radial-gradient(ellipse at 65% 76%, #282c66, transparent 72%), #11152e;
+  background: radial-gradient(ellipse at 65% 76%, #282c66, transparent 72%), var(--night);
   padding: 42px;
   color: white;
 }

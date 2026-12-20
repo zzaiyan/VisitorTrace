@@ -12,11 +12,15 @@ For a new installation, open a tracked page in a regular browser. If no record a
 
 ## 2. Read the map and trend together
 
-![Public analytics with a shared date range, map and trend](./images/analytics-en.png)
+![Visitor Overview with a world map](./images/analytics-en.png)
 
-Select **7 days** or **Custom** to update both charts. The city total includes every merged city, while the ranking lists up to 12. A zero on the timeline means no views were recorded that day.
+The public overview opens on all history. Select **30 days** or **90 days** to update both charts. The city total includes every merged city, while the ranking lists up to 12. A zero on the timeline means no views were recorded that day.
 
 Suppose one reader opens three articles on the same hostname. With the default one-day window, three successfully collected views produce 3 PV and 1 UV. A visit the following day adds another UV. Cumulative UV across multiple days can exceed the number of distinct people.
+
+In Traffic Analytics, select 7 days and enable **Compare periods**. Dashed lines show the preceding seven days. Select a ranked item to open its records for the same local dates.
+
+![Traffic Analytics with prior-period comparison](./images/traffic-en.png)
 
 ## 3. Find an individual visit
 

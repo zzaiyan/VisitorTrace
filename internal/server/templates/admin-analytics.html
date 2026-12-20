@@ -1,27 +1,61 @@
 {{define "content"}}
 <header class="page-header analytics-heading">
-  <div><p class="eyebrow">Analytics · {{.Site.ID}}</p><h1>{{.Site.Name}}</h1><p class="subhead">{{.Analytics.StartDate}} {{t "date_to"}} {{.Analytics.EndDate}}</p></div>
+  <div><p class="report-caption">{{t "aggregate_analytics"}}</p><h1>{{.Site.Name}}</h1><p class="subhead">{{.Analytics.StartDate}} {{t "date_to"}} {{.Analytics.EndDate}}</p></div>
   <div class="header-actions"><a class="button ghost" href="{{appPath (printf "/admin/sites/%s" .Site.ID)}}">{{t "back_to_site"}}</a>{{if .Site.PublishPublic}}<a class="button ghost" href="{{appPath (printf "/public/%s/analytics" .Site.ID)}}" target="_blank" rel="noopener">{{t "public_analytics"}}</a>{{end}}</div>
 </header>
-{{template "analytics-controls" .}}
-<section class="analytics-grid">
-  <div class="analytics-map"><div class="section-heading"><div><p class="eyebrow">Geography</p><h2>{{t "geographic_distribution"}}</h2></div></div><div class="interactive-map-shell"><div id="geo-chart" class="interactive-chart geo-chart" role="img" aria-label="{{t "geographic_distribution"}}"></div><div class="map-controls" data-map-controls data-reset-label="{{t "reset_map_view"}}" role="toolbar" aria-label="{{t "map_controls"}}"></div></div><noscript><p class="muted">{{t "no_data"}}</p></noscript></div>
-  {{template "trend-panel" .}}
-</section>
+{{template "report-controls" .}}
+{{template "trend-panel" .}}
 {{if .Analytics.DeduplicationRules}}<section class="rule-change-band" aria-label="{{t "counting_rule_changes"}}"><strong>{{t "counting_rule_changes"}}</strong>{{range .Analytics.DeduplicationRules}}<span>{{t "effective_from"}} {{.EffectiveDate}} · {{.WindowDays}} {{t "days"}}</span>{{end}}</section>{{end}}
-
-{{template "location-coverage" .}}
-<section class="admin-chart-grid">
-  <div class="data-panel"><div class="section-heading"><h2>{{t "path_performance"}}</h2></div><div id="path-chart" class="interactive-chart dimension-chart" role="img" aria-label="{{t "path_performance"}}"></div><div class="table-wrap"><table><thead><tr><th>{{t "path"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Paths}}<tr><td><code>{{.Value}}</code></td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div></div>
-  <div class="data-panel"><div class="section-heading"><h2>{{t "browsers"}}</h2></div><div id="browser-chart" class="interactive-chart dimension-chart" role="img" aria-label="{{t "browsers"}}"></div><table><thead><tr><th>{{t "type"}}</th><th>PV</th><th>{{t "share"}}</th></tr></thead><tbody>{{range .Analytics.Browsers}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{metricPercent .Pageviews $.Analytics.Pageviews}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
-  <div class="data-panel"><div class="section-heading"><h2>{{t "operating_systems"}}</h2></div><div id="os-chart" class="interactive-chart dimension-chart" role="img" aria-label="{{t "operating_systems"}}"></div><table><thead><tr><th>{{t "type"}}</th><th>PV</th><th>{{t "share"}}</th></tr></thead><tbody>{{range .Analytics.OperatingSystems}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{metricPercent .Pageviews $.Analytics.Pageviews}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
+<section class="report-actions">
+  <div>
+    <a class="text-link" href="{{recordsURL .Analytics "" ""}}">{{t "view_records"}} →</a>
+    <p>{{t "drill_hint"}} {{if .RetentionGap}}{{t "partial_records"}}{{end}}</p>
+  </div>
+  <form method="get" action="{{appPath "/admin/aggregates.csv"}}" data-vt-nav-off>
+    <input type="hidden" name="site_id" value="{{.Site.ID}}">
+    <input type="hidden" name="start" value="{{.Analytics.StartDate}}">
+    <input type="hidden" name="end" value="{{.Analytics.EndDate}}">
+    <label class="field">
+      <select name="dimension" aria-label="{{t "dimension"}}">
+        <option value="overall">{{t "overall"}}</option>
+        {{range .Rankings}}<option value="{{.Kind}}">{{t .Title}}</option>{{end}}
+        <option value="region">{{t "region"}}</option>
+      </select>
+    </label>
+    <button class="button ghost" type="submit">{{template "icon-download"}}{{t "csv_report"}}</button>
+  </form>
 </section>
 
-<section class="dimension-grid admin-geo-tables">
-  <div class="data-panel"><div class="section-heading"><h2>{{t "hostnames"}}</h2></div><table><thead><tr><th>{{t "hostname"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Hostnames}}<tr><td><code>{{.Value}}</code></td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
-  <div class="data-panel"><div class="section-heading"><h2>{{t "countries_regions"}}</h2></div><table><thead><tr><th>{{t "code"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Countries}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
-  <div class="data-panel"><div class="section-heading"><h2>{{t "cities"}}</h2></div><table><thead><tr><th>{{t "city"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Cities}}<tr><td>{{geoLabel .Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
+<section class="report-grid">
+  {{range .Rankings}}
+  <div class="data-panel" data-ranking="{{.Kind}}">
+    <div class="section-heading"><h2>{{t .Title}}</h2></div>
+    {{if .Chart}}<div id="{{.Chart}}" class="interactive-chart dimension-chart" role="img" aria-label="{{t .Title}}"></div>{{end}}
+    <table>
+      <thead><tr><th>{{t .Label}}</th><th>PV</th><th>UV</th></tr></thead>
+      <tbody>
+        {{$kind := .Kind}}
+        {{range .Items}}
+        <tr data-value="{{.Value}}">
+          <td>
+            {{$url := recordsURL $.Analytics $kind .Value}}
+            {{if $url}}<a href="{{$url}}">{{if eq $kind "city"}}{{geoLabel .Value}}{{else}}{{.Value}}{{end}}</a>{{else}}{{t "unknown"}}{{end}}
+          </td>
+          <td>{{.Pageviews}}</td>
+          <td>{{.UniqueVisitors}}</td>
+        </tr>
+        {{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+  <div class="analytics-map">
+    <div class="section-heading"><h2>{{t "geographic_distribution"}}</h2></div>
+    {{template "interactive-atlas" .}}
+    {{template "geoip-attributions" .}}
+    <noscript><p class="muted">{{t "geographic_distribution"}}</p></noscript>
+  </div>
+  {{template "location-coverage" .}}
 </section>
-
 {{template "analytics-scripts" .}}
 {{end}}

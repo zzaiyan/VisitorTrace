@@ -73,6 +73,7 @@ type Server struct {
 	restart           chan struct{}
 	configMu          sync.Mutex
 	runtimeConfig     atomic.Pointer[config.Config]
+	defaultTrackingID string
 }
 
 func New(cfg config.Config, st *store.Store, loggers ...*slog.Logger) *Server {

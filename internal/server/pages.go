@@ -132,6 +132,10 @@ type newSiteData struct {
 }
 
 type adminSettingsData struct {
+	SelfTrackingSiteID  string
+	TrackingSites       []store.Site
+	TrackingUnavailable bool
+	TrackingOrigin      string
 	pageLayout
 	SettingsSection        string
 	GeoIPPending           bool
@@ -163,6 +167,7 @@ type adminSettingsData struct {
 }
 
 type publicAnalyticsData struct {
+	Tracker string
 	pageLayout
 	Site      store.Site
 	Analytics store.PublicAnalyticsData
@@ -172,6 +177,10 @@ type publicAnalyticsData struct {
 }
 
 type adminAnalyticsData struct {
+	Rankings             []reportRanking
+	Metrics              []changeMetric
+	RetentionGap         bool
+	PriorStart, PriorEnd string
 	pageLayout
 	Site      store.Site
 	Analytics store.PublicAnalyticsData
@@ -233,6 +242,13 @@ func (s *Server) pageFuncs(r *http.Request, lang string) template.FuncMap {
 			return value
 		},
 		"geoLabel": geoLabel,
+		"recordsURL": func(a store.PublicAnalyticsData, kind, value string) string {
+			path := recordLink(a, kind, value)
+			if path == "" {
+				return ""
+			}
+			return s.appPath(path)
+		},
 		"metricPercent": func(value, total int64) string {
 			if total <= 0 {
 				return "0%"
@@ -411,6 +427,25 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 		MaxMindConfigured:     cfg.MaxMindAccountID != "" && cfg.MaxMindLicenseKey != "",
 		IP2LocationConfigured: cfg.IP2LocationToken != "", Backups: backups,
 	}
+	if section == "service" {
+		sites, err := s.Store.ListSites(r.Context())
+		if err != nil {
+			s.renderError(w, r, http.StatusInternalServerError, translate(data.Lang, "err_read_sites"))
+			return
+		}
+		data.TrackingOrigin = s.trackingOrigin(r, cfg.BaseURL)
+		data.SelfTrackingSiteID = s.trackingID(cfg)
+		data.TrackingUnavailable = data.SelfTrackingSiteID != ""
+		for _, site := range sites {
+			if !trackingAllowed(site, data.TrackingOrigin) {
+				continue
+			}
+			data.TrackingSites = append(data.TrackingSites, site)
+			if site.ID == data.SelfTrackingSiteID {
+				data.TrackingUnavailable = false
+			}
+		}
+	}
 	data.GeoIPDatasets = s.geoIPDatasetStatuses(cfg, operationSnapshot.Tasks, time.Now(), data.Lang)
 	data.Flash = adminFlash(r)
 	data.Error = r.URL.Query().Get("error")
@@ -566,7 +601,7 @@ func (s *Server) adminUpdateSite(w http.ResponseWriter, r *http.Request) {
 	siteID := r.PathValue("siteID")
 	_, err := s.Store.UpdateSite(r.Context(), siteID, store.UpdateSiteParams{
 		Name: r.FormValue("name"), Timezone: r.FormValue("timezone"), AllowedOrigins: splitLines(r.FormValue("origins")),
-		AcceptPageviews: r.FormValue("accept_pageviews") == "on", PublishPublic: r.FormValue("publish_public") == "on", PublicLanguage: r.FormValue("public_language"),
+		PublicHomeURL: r.FormValue("public_home_url"), AcceptPageviews: r.FormValue("accept_pageviews") == "on", PublishPublic: r.FormValue("publish_public") == "on", PublicLanguage: r.FormValue("public_language"),
 		DedupWindowDays: intFormValue(r, "dedup_window_days", 1), RetentionDays: intFormValue(r, "retention_days", 30), RetentionUnlimited: r.FormValue("retention_mode") == "unlimited",
 	})
 	if err != nil {
@@ -793,11 +828,12 @@ func (s *Server) publicAnalytics(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not encode Public Analytics", http.StatusInternalServerError)
 		return
 	}
-	mapQuery := url.Values{"start": {analytics.StartDate}, "end": {analytics.EndDate}}
+	mapQuery := url.Values{"range": {rangeName}}
 	data := publicAnalyticsData{
-		pageLayout: pageLayout{Title: site.Name + " · Public Analytics", CurrentPath: r.URL.Path, Lang: lang},
+		pageLayout: pageLayout{Title: site.Name + " · " + translate(lang, "public_analytics"), CurrentPath: r.URL.Path, Lang: lang},
 		Site:       site, Analytics: analytics, Range: rangeName,
-		MapURL: s.appPath("/public/" + site.ID + "/analytics-map.svg?" + mapQuery.Encode()), ChartJSON: chartJSON,
+		Tracker: s.publicTracker(r, site.ID),
+		MapURL:  s.appPath("/public/" + site.ID + "/analytics-map.svg?" + mapQuery.Encode()), ChartJSON: chartJSON,
 	}
 	s.renderPage(w, r, "public-analytics", data)
 }
@@ -819,6 +855,9 @@ func (s *Server) adminSiteAnalytics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	analytics, err := s.Store.AdminAnalytics(r.Context(), siteID, start, end)
+	if err == nil && rangeName != "all" {
+		analytics.Previous, err = s.Store.PreviousPeriod(r.Context(), analytics)
+	}
 	if err != nil {
 		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_analytics"))
 		return
@@ -830,6 +869,8 @@ func (s *Server) adminSiteAnalytics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderPage(w, r, "admin-analytics", adminAnalyticsData{
+		Rankings: rankings(analytics), Metrics: trafficMetrics(analytics, lang), RetentionGap: retentionGap(site, start),
+		PriorStart: periodStart(analytics.Previous), PriorEnd: periodEnd(analytics.Previous),
 		pageLayout: s.adminLayout(r, session, site.Name+" · "+translate(adminLanguage(r), "aggregate_analytics"), "sites"),
 		Site:       site, Analytics: analytics, Range: rangeName, ChartJSON: chartJSON,
 	})
@@ -842,7 +883,12 @@ func (s *Server) publicAnalyticsMap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	data, err := s.Store.PublicMapDataRange(r.Context(), siteID, r.URL.Query().Get("start"), r.URL.Query().Get("end"))
+	start, finish, _, err := s.analyticsRange(r, configuredSite)
+	if err != nil || r.URL.Query().Has("start") || r.URL.Query().Has("end") {
+		http.Error(w, "invalid public range", http.StatusBadRequest)
+		return
+	}
+	data, err := s.Store.PublicMapDataRange(r.Context(), siteID, start, finish)
 	if err != nil {
 		http.Error(w, "invalid analytics range", http.StatusBadRequest)
 		return
@@ -887,13 +933,14 @@ func analyticsMapChartJSON(data store.PublicMapData, lang string) (template.JS, 
 func analyticsChartJSON(analytics store.PublicAnalyticsData, lang string) (template.JS, error) {
 	payload := struct {
 		Daily    []store.DailyMetric             `json:"daily"`
+		Previous []store.DailyMetric             `json:"previous,omitempty"`
 		Points   []analyticsChartPoint           `json:"points"`
 		Paths    []store.AnalyticsMetric         `json:"paths,omitempty"`
 		Browsers []store.AnalyticsMetric         `json:"browsers,omitempty"`
 		OS       []store.AnalyticsMetric         `json:"operating_systems,omitempty"`
 		Rules    []store.DeduplicationRuleChange `json:"rules,omitempty"`
 		Labels   map[string]string               `json:"labels"`
-	}{Daily: analytics.Daily, Points: analyticsChartPoints(analytics.MapPoints), Labels: analyticsChartLabels(lang),
+	}{Daily: analytics.Daily, Previous: analytics.Previous, Points: analyticsChartPoints(analytics.MapPoints), Labels: analyticsChartLabels(lang),
 		Paths: analytics.Paths, Browsers: analytics.Browsers, OS: analytics.OperatingSystems, Rules: analytics.DeduplicationRules}
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -917,6 +964,7 @@ func analyticsChartPoints(points []store.MapPoint) []analyticsChartPoint {
 func analyticsChartLabels(lang string) map[string]string {
 	return map[string]string{
 		"pageviews": translate(lang, "pageviews"), "uniqueVisitors": translate(lang, "unique_visitors"),
+		"previousPV": translate(lang, "previous_pv"), "previousUV": translate(lang, "previous_uv"),
 		"visitors": translate(lang, "visitors"), "unknown": translate(lang, "unknown"),
 		"path": translate(lang, "path"), "share": translate(lang, "share"), "days": translate(lang, "days"),
 	}
@@ -924,6 +972,15 @@ func analyticsChartLabels(lang string) map[string]string {
 
 func (s *Server) analyticsRange(r *http.Request, site store.Site) (string, string, string, error) {
 	rangeName := r.URL.Query().Get("range")
+	if strings.HasPrefix(r.URL.Path, "/public/") {
+		if rangeName == "" {
+			rangeName = "all"
+		}
+		// Keep old weekly links working. Fine-grained reports belong in the console.
+		if rangeName != "all" && rangeName != "90d" && rangeName != "30d" && rangeName != "7d" {
+			return "", "", "", fmt.Errorf("unsupported public range")
+		}
+	}
 	location, err := time.LoadLocation(site.Timezone)
 	if err != nil {
 		return "", "", "", err

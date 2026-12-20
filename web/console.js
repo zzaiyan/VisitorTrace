@@ -1,3 +1,5 @@
+import { trackOverview } from "./self-tracking.js";
+
 // Keep hash links and ordinary forms usable when JavaScript is disabled.
 function showSection(hash) {
   const nav = document.querySelector(".site-section-nav");
@@ -25,6 +27,15 @@ function showSection(hash) {
 }
 
 function initialize() {
+  trackOverview();
+  const countries = document.querySelectorAll("[data-country]");
+  if (countries.length && typeof Intl.DisplayNames === "function") {
+    const names = new Intl.DisplayNames(document.documentElement.lang, { type: "region" });
+    for (const element of countries) {
+      const code = element.dataset.country;
+      if (/^[A-Z]{2}$/.test(code)) element.textContent = names.of(code) || code;
+    }
+  }
   showSection(location.hash);
   const switcher = document.querySelector("[data-week-switch]");
   if (switcher) switcher.hidden = false;
