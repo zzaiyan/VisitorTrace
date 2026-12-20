@@ -1,0 +1,19 @@
+{{define "site-danger"}}
+<section class="section-block danger-zone" id="danger">
+  <div class="section-heading"><div><p class="eyebrow">Danger zone</p><h2>{{t "danger_zone"}}</h2></div><span class="muted">{{t "irreversible_backup_first"}}</span></div>
+  <div class="danger-grid">
+    <form method="post" action="{{appPath (printf "/admin/sites/%s/reset" .Site.ID)}}" class="danger-form" data-auth-level="critical" data-auth-title="{{t "reset_site_data"}}" data-auth-message="{{t "reset_site_confirm"}}" data-auth-target="{{.Site.Name}}" data-auth-confirm-name="confirm_site_name" data-auth-target-label="{{t "confirm_site_name"}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div><h3>{{t "reset_site_data"}}</h3><p>{{t "reset_site_help"}}</p></div>
+      <noscript><label class="field"><span>{{t "confirm_site_name"}} · {{.Site.Name}}</span><input type="text" name="confirm_site_name" autocomplete="off" required></label><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" autocomplete="current-password" required></label></noscript>
+      <button class="button danger" type="submit">{{t "reset_data"}}</button>
+    </form>
+    <form method="post" action="{{appPath (printf "/admin/sites/%s/delete" .Site.ID)}}" class="danger-form" data-auth-level="critical" data-auth-title="{{t "delete_site"}}" data-auth-message="{{t "delete_site_confirm"}}" data-auth-target="{{.Site.Name}}" data-auth-confirm-name="confirm_site_name" data-auth-target-label="{{t "confirm_site_name"}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div><h3>{{t "delete_site"}}</h3><p>{{t "delete_site_help"}}</p></div>
+      <noscript><label class="field"><span>{{t "confirm_site_name"}} · {{.Site.Name}}</span><input type="text" name="confirm_site_name" autocomplete="off" required></label><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" autocomplete="current-password" required></label></noscript>
+      <button class="button danger" type="submit">{{t "delete_permanently"}}</button>
+    </form>
+  </div>
+</section>
+{{end}}

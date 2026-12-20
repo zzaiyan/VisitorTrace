@@ -1,0 +1,45 @@
+{{define "site-settings"}}
+<section class="section-block" id="settings">
+  <div class="section-heading"><div><p class="eyebrow">Settings</p><h2>{{t "site_settings"}}</h2></div></div>
+  <form method="post" action="{{appPath (printf "/admin/sites/%s/settings" .Site.ID)}}" class="site-settings-form" data-vt-nav>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="site-settings-group">
+      <div class="site-settings-group-heading"><span>01</span><h3>{{t "site_identity"}}</h3></div>
+      <div class="site-settings-fields">
+        <div class="field-grid two">
+          <label class="field"><span>{{t "display_name"}}</span><input type="text" name="name" maxlength="100" value="{{.Site.Name}}" required></label>
+          <label class="field"><span>{{t "iana_timezone"}}</span><input type="text" name="timezone" value="{{.Site.Timezone}}" list="iana-timezones" autocomplete="off" spellcheck="false" aria-describedby="site-timezone-help" {{if .Site.FirstPageviewAt}}readonly{{end}} required><small id="site-timezone-help">{{if .Site.FirstPageviewAt}}{{t "iana_timezone_locked_help"}}{{else}}{{t "iana_timezone_help"}}{{end}}</small></label>
+        </div>
+        {{template "iana-timezone-list" .}}
+        <label class="field"><span>{{t "allowed_origins"}}</span><textarea name="origins" rows="3" spellcheck="false" required>{{.OriginsText}}</textarea><small>{{t "origin_hint"}}</small></label>
+      </div>
+    </div>
+    <div class="site-settings-group">
+      <div class="site-settings-group-heading"><span>02</span><h3>{{t "statistics_policy"}}</h3></div>
+      <div class="site-settings-fields field-grid two">
+        <label class="field"><span>{{t "dedup_window"}}</span><div class="input-unit"><input type="number" name="dedup_window_days" min="1" max="30" value="{{.Site.DedupWindowDays}}" required><span>{{t "day"}}</span></div><small>{{t "dedup_change_help"}}</small></label>
+        <div class="field retention-field" data-retention-policy>
+          <span>{{t "record_retention"}}</span>
+          <div class="retention-control">
+            <div class="retention-mode" role="radiogroup" aria-label="{{t "record_retention"}}">
+              <label><input type="radio" name="retention_mode" value="limited" {{if not .Site.RetentionUnlimited}}checked{{end}}><span>{{t "retention_limited"}}</span></label>
+              <label><input type="radio" name="retention_mode" value="unlimited" {{if .Site.RetentionUnlimited}}checked{{end}}><span>{{t "retention_unlimited"}}</span></label>
+            </div>
+            <div class="input-unit retention-days" data-retention-days><input type="number" name="retention_days" min="1" max="90" value="{{.Site.RetentionDays}}" required><span>{{t "day"}}</span></div>
+          </div>
+          <small>{{t "retention_policy_help"}}</small>
+        </div>
+      </div>
+    </div>
+    <div class="site-settings-group">
+      <div class="site-settings-group-heading"><span>03</span><h3>{{t "access_publishing"}}</h3></div>
+      <div class="site-settings-fields">
+        <label class="setting-toggle"><span><strong>{{t "accept_pageviews"}}</strong><small>{{t "public_ingest_endpoint"}}</small></span><span class="switch-control"><input type="checkbox" name="accept_pageviews" role="switch" {{if .Site.AcceptPageviews}}checked{{end}}><span aria-hidden="true"></span></span></label>
+        <label class="setting-toggle"><span><strong>{{t "publish_data"}}</strong><small>{{t "map_and_analytics"}}</small></span><span class="switch-control"><input type="checkbox" name="publish_public" role="switch" {{if .Site.PublishPublic}}checked{{end}}><span aria-hidden="true"></span></span></label>
+        <label class="field public-language-field"><span>{{t "public_language"}}</span><select name="public_language"><option value="auto" {{if selected .Site.PublicLanguage "auto"}}selected{{end}}>{{t "language_auto"}}</option><option value="zh-CN" {{if selected .Site.PublicLanguage "zh-CN"}}selected{{end}}>简体中文</option><option value="ja" {{if selected .Site.PublicLanguage "ja"}}selected{{end}}>日本語</option><option value="en" {{if selected .Site.PublicLanguage "en"}}selected{{end}}>English</option></select></label>
+      </div>
+    </div>
+    <div class="site-settings-actions"><button class="button primary" type="submit">{{t "save_settings"}}</button></div>
+  </form>
+</section>
+{{end}}

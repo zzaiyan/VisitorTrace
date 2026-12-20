@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"embed"
@@ -62,6 +61,7 @@ type Server struct {
 	geoBackups        map[string]*geoip.Resolver
 	geoProbeMu        sync.Mutex
 	mapCache          *mapCache
+	pageTemplates     sync.Map // page name -> unexecuted *template.Template
 	loginLimit        *ratelimit.Limiter
 	recordGeoIPMu     sync.Mutex
 	recordGeoIPTaskMu sync.RWMutex
@@ -205,6 +205,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /admin/auth/context", s.adminAuthContext)
 	mux.HandleFunc("POST /admin/auth/verify", s.adminVerifyPassword)
 	mux.HandleFunc("GET /admin/assets/style.css", s.adminAssets)
+	for _, name := range []string{"mark.svg", "atlas.webp"} {
+		mux.HandleFunc("GET /assets/"+name, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "public, max-age=86400")
+			http.ServeFileFS(w, r, pageAssets, "assets/"+name)
+		})
+	}
 	mux.HandleFunc("GET /assets/analytics.js", s.scriptAsset("analytics.js"))
 	mux.HandleFunc("GET /assets/app.js", s.scriptAsset("app.js"))
 	mux.HandleFunc("GET /admin", s.adminDashboard)
@@ -565,7 +571,7 @@ func (s *Server) widgetImage(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
-	_, _ = w.Write(cached.body)
+	writePublicBody(w, r, cached.body, "")
 }
 
 func (s *Server) recordImagePageview(r *http.Request, configuredSite store.Site, explicitPath string) {
@@ -657,14 +663,9 @@ func (s *Server) serveEmbedScript(w http.ResponseWriter, r *http.Request) {
 	}
 	sum := sha256.Sum256(data)
 	etag := fmt.Sprintf("\"%x\"", sum[:16])
-	if r.Header.Get("If-None-Match") == etag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
 	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	w.Header().Set("ETag", etag)
-	_, _ = io.Copy(w, bytes.NewReader(data))
+	writePublicBody(w, r, data, etag)
 }
 
 func (s *Server) mapSVG(w http.ResponseWriter, r *http.Request) {
@@ -725,13 +726,8 @@ func (s *Server) renderSiteMap(ctx context.Context, configuredSite store.Site, o
 
 func (s *Server) writeMapResponse(w http.ResponseWriter, r *http.Request, cached mapCacheItem) {
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	w.Header().Set("ETag", cached.etag)
-	if r.Header.Get("If-None-Match") == cached.etag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
 	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
-	_, _ = w.Write(cached.body)
+	writePublicBody(w, r, cached.body, cached.etag)
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

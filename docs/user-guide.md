@@ -4,6 +4,8 @@
 
 VisitorTrace is a lightweight self-hosted visitor map and Pageview tracker for personal homepages, blogs, and other small websites. Production requires one Go executable and one SQLite database; GeoIP can use local databases, online services, or both.
 
+[Product tour](./tour.md) · [Deployment](./deployment.md) · [Development](./development.md)
+
 ## Quick Preview
 
 The repository includes a disposable demo that creates a Site and seeds geographically distributed fake data:
@@ -33,15 +35,15 @@ make build
 
 ## Install a Release
 
-GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.4.6` on AMD64:
+GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.5.0` on AMD64:
 
 ```sh
-grep ' visitortrace-0.4.6-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.4.6-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.5.0-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.5.0-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-Replace `0.4.6` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
+Replace `0.5.0` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
 
 ## Initialize
 
@@ -110,7 +112,13 @@ Aggregate Analytics on the Site management page uses the same ranges and interac
 
 The Admin Console defaults to Simplified Chinese and stores the selected Chinese, Japanese, or English choice in the browser. Every Site can set Public Analytics to automatic, Simplified Chinese, Japanese, or English. Automatic mode follows the visitor's weighted `Accept-Language` preference; the public language switch and `lang=zh-CN`, `lang=ja`, or `lang=en` URL parameter override that default. SVG titles and PV/UV labels remain explicit Map Preset content and are not translated with the interface.
 
-The top of the Admin dashboard reports application version and uptime, SQLite version/schema/size, available disk space, the number of GeoIP sources with files or credentials and the number selected, and the latest local backup. A task table retains the latest backup, maintenance cleanup, and GeoIP update outcomes. Low disk, a backup older than 48 hours, GeoIP data older than 35 days, stalled cleanup, or failed operations produce warnings. The page can trigger an immediate backup, cleanup, or GeoIP check.
+The dashboard shows views and visitors today, views yesterday, active sites today, and a seven-day trend. Each site uses its own local dates. An active site has received at least one view today. Select a site to open its analysis or go directly to its records. The latest visit is based on retained records.
+
+Use Custom next to the date presets for inclusive ranges of up to 100 years. The trend includes days with zero views. Summary counts cover all cities, known countries or regions, and paths. Rankings show up to 12 items. City totals use the same name and distance rules as the city table.
+
+Cumulative UV counts visitors separately per site, host and deduplication window. A returning visitor in two windows contributes two UV. Only the first visit within a window increments UV, so a day with views can have zero additional UV. The summary uses the window setting effective at the end of the range. Administrators can also see rule changes and the shares of views with country, city and mapped coordinates. Coverage measures completeness. Accuracy requires independent reference data.
+
+Expand Operations to see application version and uptime, SQLite version/schema/size, available disk space, the number of GeoIP sources with files or credentials and the number selected, and the latest local backup. A task table retains the latest backup, maintenance cleanup, and GeoIP update outcomes. Low disk, a backup older than 48 hours, GeoIP data older than 35 days, stalled cleanup, or failed operations produce warnings. The page can trigger an immediate backup, cleanup, or GeoIP check.
 
 Administrator Settings is divided into access settings, GeoIP, maintenance and updates, and account security. Access settings contain the Public Base URL: host and scheme changes take effect immediately if the path stays the same; path changes take effect after a restart. GeoIP holds the preset, providers, update policy, and selected dataset cards. Each card can edit credentials and, for local data, official or custom download sources and checksums. Saved secrets are never rendered back to the browser; blank fields retain saved values. Saving prompts for the Administrator password when the five-minute verification window has expired. Changes are saved atomically without automatically restarting. Changes requiring a restart keep a notice at the bottom right of every Admin page until the service is restarted from the bottom of Maintenance and updates. Unsaved GeoIP edits and GeoIP changes awaiting restart pause dataset maintenance; after restart each local dataset can be checked or force-downloaded and each online service can be tested separately. Maintenance and updates also contains backup creation, restore, and application updates. Changing the Administrator password does not require a restart.
 
@@ -118,7 +126,9 @@ Administrator Settings is divided into access settings, GeoIP, maintenance and u
 
 The Admin Console's Pageview Records view covers every Site. It shows 100 rows by default, with 50 and 200 row options. Filter-bound cursors move toward older or newer records without the drift of offset page numbers while ingestion continues.
 
-Exact filters can be combined for Site, collection method (`js` or `image`), hostname, UTC start/end time, normalized path, original IP, Visitor Digest, country code, region code, city, browser, and operating system. On-screen timestamps use each record's Site timezone; hovering reveals UTC.
+Search for part of an IP, path or city. The past 24 hours and past 7 days shortcuts freeze their bounds for pagination and CSV export. On mobile, expand Details to see the IP, device and visitor digest.
+
+Use Advanced filters to combine exact filters for Site, collection method (`js` or `image`), hostname, UTC start/end time, normalized path, original IP, Visitor Digest, country code, region code, city, browser, and operating system. On-screen timestamps use each record's Site timezone; hovering reveals UTC.
 
 Export current filters streams every matching record to CSV and is not limited by the current page size. The file contains UTC and Site-local timestamps plus every detailed field, including collection method, coordinates, original IP, and Visitor Digest. Text beginning with `=`, `+`, `-`, or `@` receives a leading apostrophe so spreadsheet software does not interpret external data as a formula.
 
@@ -188,6 +198,27 @@ The separated integration area also provides a display-only Interactive Map load
 `map.js` never records a Pageview. It mounts the same sandboxed iframe as the Integrated Widget, including lazy loading, Map Preset and URL overrides, responsive aspect-ratio updates, mouse/touch marker details, and Public Analytics navigation. Loading only `tracker.js` remains the lowest-cost choice when no map should be rendered; loading only `map.js` renders public statistics without collecting the host page.
 
 The Site page provides one-click copy controls for four ready-to-use snippets: **Interactive map + tracking**, **Image map + tracking**, **Tracking only**, and **Interactive map only**. Separate resource-address rows are intentionally omitted because each address is already present in its complete snippet; raw endpoint forms remain documented here for programmatic use.
+
+### Client-side navigation
+
+The default tracker reports each site, hostname and path once per document. Reloading the document resets this state.
+
+For client-side routing, replace the tracker with the script below. It reports the initial page automatically. Call `track` after each completed navigation. Consecutive calls for the same path count once, while A → B → A counts three times. Query strings and fragments are ignored.
+
+```html
+<script defer data-mode="navigation" src="https://stats.example.com/embed/tracker.js?site_id=SITE_ID"></script>
+```
+
+```js
+// Astro ClientRouter
+document.addEventListener("astro:after-swap", () => {
+  window.VisitorTrace?.track(location.pathname);
+});
+```
+
+With Vue Router, call `window.VisitorTrace?.track(location.pathname)` after a successful `router.afterEach` navigation. In Next.js App Router, make the same call from a client effect that watches `usePathname()`. Run the handler after the tracker has loaded and register it only once.
+
+Use `data-mode="manual"` to disable automatic collection and count every explicit call, including the first view. For display only, keep using `map.js`.
 
 ## Map Presets and URL Overrides
 
@@ -398,7 +429,7 @@ When a release binary has already been downloaded manually, use the repository s
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.4.6-linux-amd64 \
+  --binary ./visitortrace-0.5.0-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

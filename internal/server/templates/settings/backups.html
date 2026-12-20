@@ -1,0 +1,16 @@
+{{define "settings-backups"}}
+<section class="section-block" id="backup">
+  <div class="section-heading"><div><p class="eyebrow">Maintenance</p><h2>{{t "restore_backup"}}</h2><p class="subhead">{{t "restore_backup_help"}}</p></div></div>
+  <div class="settings-backup-action"><form method="post" action="{{appPath "/admin/operations/backup"}}" data-vt-nav><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="maintenance"><button class="button ghost" type="submit">{{t "backup_now"}}</button></form></div>
+  <div class="restore-panel restore-panel-single">
+    {{if .Backups}}
+    <form class="restore-form" method="post" action="{{appPath "/admin/operations/restore"}}" data-auth-level="critical" data-auth-title="{{t "restore_now"}}" data-auth-message="{{t "restore_backup_confirm"}}" data-auth-target-source="select[name=backup]" data-auth-confirm-name="confirm_backup" data-auth-target-label="{{t "confirm_backup_name"}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="field"><span>{{t "choose_backup"}}</span><select name="backup" required>{{range .Backups}}<option value="{{.Name}}">{{.Name}} · {{formatBytes .Size}} · {{formatUTC .ModifiedAt}}{{if not .HasChecksum}} · {{t "checksum_missing"}}{{end}}</option>{{end}}</select></label>
+      <noscript><label class="field"><span>{{t "confirm_backup_name"}}</span><input type="text" name="confirm_backup" autocomplete="off" required></label><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" autocomplete="current-password" required></label></noscript>
+      <button class="button danger" type="submit">{{t "restore_now"}}</button>
+    </form>
+    {{else}}<p class="muted">{{t "no_backups"}}</p>{{end}}
+  </div>
+</section>
+{{end}}

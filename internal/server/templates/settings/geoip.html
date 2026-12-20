@@ -1,0 +1,169 @@
+{{define "settings-geoip"}}
+<section class="section-block settings-configuration" id="configuration" data-geoip-settings>
+  <div class="section-heading"><div><p class="eyebrow">GeoIP</p><h2>{{t "geoip_database"}}</h2><p class="subhead">{{t "settings_geoip_summary"}}</p></div></div>
+  <form id="geoip-configuration-form" method="post" action="{{appPath "/admin/settings/geoip/configuration"}}" class="configuration-form" data-auth-level="password" data-auth-title="{{t "save_geoip_settings"}}" data-auth-message="{{t "save_settings_help"}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="geoip_provider" value="{{.GeoIPProvider}}" data-selected-provider>
+
+    <div class="configuration-group">
+      <div class="configuration-group-heading"><p class="eyebrow">Database updates</p><h3>{{t "update_mode"}}</h3></div>
+      <div class="configuration-fields">
+        <label class="field"><span>{{t "update_mode"}}</span>
+          <select name="geoip_update">
+            <option value="automatic" {{if eq .GeoIPUpdate "automatic"}}selected{{end}}>{{t "automatic_updates"}}</option>
+            <option value="disabled" {{if eq .GeoIPUpdate "disabled"}}selected{{end}}>{{t "manual_only"}}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="configuration-group">
+      <div class="configuration-group-heading"><p class="eyebrow">Geolocation</p><h3>{{t "geoip_preset"}}</h3></div>
+      <div class="configuration-fields geoip-config" data-geoip-config>
+        <div class="preset-cards" role="radiogroup" aria-label="{{t "geoip_preset"}}">
+          <label class="preset-card"><input type="radio" name="geoip_preset" value="basic" {{if or (eq .GeoIPPreset "basic") (eq .GeoIPPreset "")}}checked{{end}}><strong>{{t "preset_basic"}}</strong><small>{{t "preset_basic_help"}}</small></label>
+          <label class="preset-card"><input type="radio" name="geoip_preset" value="recommended" {{if eq .GeoIPPreset "recommended"}}checked{{end}}><strong>{{t "preset_recommended"}}</strong><small>{{t "preset_recommended_help"}}</small></label>
+          <label class="preset-card"><input type="radio" name="geoip_preset" value="precise" {{if eq .GeoIPPreset "precise"}}checked{{end}}><strong>{{t "preset_precise"}}</strong><small>{{t "preset_precise_help"}}</small></label>
+        </div>
+
+        <div data-preset="basic" hidden>
+          <label class="field"><span>{{t "geoip_database_choice"}}</span>
+            <select name="geoip_basic_provider" class="backend-select">
+                <option value="ipinfo" {{if eq .GeoIPBasicProvider "ipinfo"}}selected{{end}}>IPinfo</option>
+                <option value="ip2location" {{if eq .GeoIPBasicProvider "ip2location"}}selected{{end}}>IP2Location LITE</option>
+                <option value="tencent" {{if eq .GeoIPBasicProvider "tencent"}}selected{{end}}>{{t "geoip_provider_tencent"}}</option>
+                <option value="amap" {{if eq .GeoIPBasicProvider "amap"}}selected{{end}}>{{t "geoip_provider_amap"}}</option>
+                <option value="dbip" {{if eq .GeoIPBasicProvider "dbip"}}selected{{end}}>DB-IP City Lite</option>
+                <option value="bigdatacloud" {{if eq .GeoIPBasicProvider "bigdatacloud"}}selected{{end}}>BigDataCloud</option>
+                <option value="maxmind" {{if eq .GeoIPBasicProvider "maxmind"}}selected{{end}}>MaxMind GeoLite2</option>
+              </select>
+          </label>
+        </div>
+
+        <div data-preset="recommended" hidden>
+          <div class="field-grid two">
+            <div><label class="field"><span>{{t "geoip_domestic_primary"}}</span>
+              <select name="geoip_domestic_offline" class="backend-select">
+                <option value="ipinfo" {{if eq .GeoIPDomesticOffline "ipinfo"}}selected{{end}}>IPinfo</option>
+                <option value="tencent" {{if eq .GeoIPDomesticOffline "tencent"}}selected{{end}}>{{t "geoip_provider_tencent"}}</option>
+                <option value="amap" {{if eq .GeoIPDomesticOffline "amap"}}selected{{end}}>{{t "geoip_provider_amap"}}</option>
+                <option value="ip2location" {{if eq .GeoIPDomesticOffline "ip2location"}}selected{{end}}>IP2Location LITE</option>
+                <option value="dbip" {{if eq .GeoIPDomesticOffline "dbip"}}selected{{end}}>DB-IP City Lite</option>
+                <option value="bigdatacloud" {{if eq .GeoIPDomesticOffline "bigdatacloud"}}selected{{end}}>BigDataCloud</option>
+                <option value="maxmind" {{if eq .GeoIPDomesticOffline "maxmind"}}selected{{end}}>MaxMind GeoLite2</option>
+              </select>
+            </label></div>
+            <div><label class="field"><span>{{t "geoip_foreign_primary"}}</span>
+              <select name="geoip_foreign_offline" class="backend-select">
+                <option value="ip2location" {{if eq .GeoIPForeignOffline "ip2location"}}selected{{end}}>IP2Location LITE</option>
+                <option value="ipinfo" {{if eq .GeoIPForeignOffline "ipinfo"}}selected{{end}}>IPinfo</option>
+                <option value="bigdatacloud" {{if eq .GeoIPForeignOffline "bigdatacloud"}}selected{{end}}>BigDataCloud</option>
+                <option value="dbip" {{if eq .GeoIPForeignOffline "dbip"}}selected{{end}}>DB-IP City Lite</option>
+                <option value="maxmind" {{if eq .GeoIPForeignOffline "maxmind"}}selected{{end}}>MaxMind GeoLite2</option>
+              </select>
+            </label></div>
+          </div>
+        </div>
+
+        <div data-preset="precise" hidden>
+          <p class="muted" style="font-size:12px;margin:0">{{t "geoip_precise_selection_help"}}</p>
+          <div class="field-grid two">
+            <div class="branch-group">
+              <h4>{{t "geoip_domestic_branch"}}</h4>
+              <label class="field"><span>{{t "geoip_primary_a"}}</span>
+                <select name="geoip_domestic_offline" class="backend-select">
+                <option value="ip2region" {{if eq .GeoIPDomesticOffline "ip2region"}}selected{{end}}>ip2region</option>
+                <option value="ipinfo" {{if eq .GeoIPDomesticOffline "ipinfo"}}selected{{end}}>IPinfo</option>
+                <option value="tencent" {{if eq .GeoIPDomesticOffline "tencent"}}selected{{end}}>{{t "geoip_provider_tencent"}}</option>
+                <option value="amap" {{if eq .GeoIPDomesticOffline "amap"}}selected{{end}}>{{t "geoip_provider_amap"}}</option>
+                <option value="ip2location" {{if eq .GeoIPDomesticOffline "ip2location"}}selected{{end}}>IP2Location LITE</option>
+                <option value="dbip" {{if eq .GeoIPDomesticOffline "dbip"}}selected{{end}}>DB-IP City Lite</option>
+                <option value="bigdatacloud" {{if eq .GeoIPDomesticOffline "bigdatacloud"}}selected{{end}}>BigDataCloud</option>
+                <option value="maxmind" {{if eq .GeoIPDomesticOffline "maxmind"}}selected{{end}}>MaxMind GeoLite2</option>
+              </select>
+              </label>
+              <label class="field"><span>{{t "geoip_primary_b"}}</span>
+                <select name="geoip_domestic_online" class="backend-select">
+                <option value="tencent" {{if eq .GeoIPDomesticOnline "tencent"}}selected{{end}}>{{t "geoip_provider_tencent"}}</option>
+                <option value="ipinfo" {{if eq .GeoIPDomesticOnline "ipinfo"}}selected{{end}}>IPinfo</option>
+                <option value="amap" {{if eq .GeoIPDomesticOnline "amap"}}selected{{end}}>{{t "geoip_provider_amap"}}</option>
+                <option value="ip2location" {{if eq .GeoIPDomesticOnline "ip2location"}}selected{{end}}>IP2Location LITE</option>
+                <option value="dbip" {{if eq .GeoIPDomesticOnline "dbip"}}selected{{end}}>DB-IP City Lite</option>
+                <option value="bigdatacloud" {{if eq .GeoIPDomesticOnline "bigdatacloud"}}selected{{end}}>BigDataCloud</option>
+                <option value="maxmind" {{if eq .GeoIPDomesticOnline "maxmind"}}selected{{end}}>MaxMind GeoLite2</option>
+                <option value="ip2region" {{if eq .GeoIPDomesticOnline "ip2region"}}selected{{end}}>ip2region</option>
+              </select>
+              </label>
+            </div>
+            <div class="branch-group">
+              <h4>{{t "geoip_foreign_branch"}}</h4>
+              <label class="field"><span>{{t "geoip_primary_a"}}</span>
+                <select name="geoip_foreign_offline" class="backend-select">
+                <option value="ip2location" {{if eq .GeoIPForeignOffline "ip2location"}}selected{{end}}>IP2Location LITE</option>
+                <option value="ipinfo" {{if eq .GeoIPForeignOffline "ipinfo"}}selected{{end}}>IPinfo</option>
+                <option value="bigdatacloud" {{if eq .GeoIPForeignOffline "bigdatacloud"}}selected{{end}}>BigDataCloud</option>
+                <option value="dbip" {{if eq .GeoIPForeignOffline "dbip"}}selected{{end}}>DB-IP City Lite</option>
+                <option value="maxmind" {{if eq .GeoIPForeignOffline "maxmind"}}selected{{end}}>MaxMind GeoLite2</option>
+                <option value="ip2region" {{if eq .GeoIPForeignOffline "ip2region"}}selected{{end}}>ip2region</option>
+              </select>
+              </label>
+              <label class="field"><span>{{t "geoip_primary_b"}}</span>
+                <select name="geoip_foreign_online" class="backend-select">
+                <option value="ipinfo" {{if eq .GeoIPForeignOnline "ipinfo"}}selected{{end}}>IPinfo</option>
+                <option value="ip2location" {{if eq .GeoIPForeignOnline "ip2location"}}selected{{end}}>IP2Location LITE</option>
+                <option value="bigdatacloud" {{if eq .GeoIPForeignOnline "bigdatacloud"}}selected{{end}}>BigDataCloud</option>
+                <option value="dbip" {{if eq .GeoIPForeignOnline "dbip"}}selected{{end}}>DB-IP City Lite</option>
+                <option value="maxmind" {{if eq .GeoIPForeignOnline "maxmind"}}selected{{end}}>MaxMind GeoLite2</option>
+                <option value="ip2region" {{if eq .GeoIPForeignOnline "ip2region"}}selected{{end}}>ip2region</option>
+              </select>
+              </label>
+            </div>
+          </div>
+          <fieldset class="check-group backup-group"><legend>{{t "geoip_backup_group"}}</legend>
+            <div class="backup-list" data-backup-list>{{range .GeoIPBackups}}<input type="hidden" name="geoip_backups" value="{{.}}" data-initial-backup>{{end}}</div>
+            <button class="button ghost backup-add" type="button" data-add-backup>{{t "geoip_add_backup"}}</button>
+            <small data-backup-help>{{t "geoip_backup_selection_help"}}</small>
+          </fieldset>
+        </div>
+        <small>{{t "online_privacy_warning"}}</small>
+      </div>
+    </div>
+
+
+  </form>
+</section>
+
+<section class="section-block" id="geoip">
+  <div class="section-heading"><div><p class="eyebrow">GeoIP</p><h2>{{t "geoip_database_status"}}</h2><p class="subhead">{{t "geoip_status_help"}}</p></div><span class="status paused">{{if .GeoIPPending}}{{t "restart_pending_label"}}{{else if eq .GeoIPUpdate "automatic"}}{{t "automatic_updates"}}{{else}}{{t "manual_only"}}{{end}}</span></div>
+  {{if .GeoIPPending}}<p class="notice">{{t "geoip_pending_maintenance"}}</p>{{end}}
+  <p class="notice" data-unsaved-geoip hidden>{{t "geoip_unsaved_maintenance"}}</p>
+  <div class="geoip-dataset-grid" data-geoip-grid>
+    {{range .GeoIPDatasets}}
+    <article class="geoip-dataset" data-geoip-dataset="{{.ID}}" data-provider="{{.Provider}}" data-online="{{if .Online}}true{{else}}false{{end}}" data-label="{{.Label}}" data-role-label="{{.RoleLabel}}" data-source-mode="{{.SourceMode}}" data-update-url="{{.UpdateURL}}" data-checksum-url="{{.ChecksumURL}}" data-official-url="{{.OfficialURL}}">
+      <header class="geoip-dataset-head">
+        <div><p class="eyebrow">{{.RoleLabel}}</p><h3>{{.Label}}</h3><small>{{if .Online}}{{t "geoip_online"}}{{else}}{{t "geoip_local"}}{{end}}</small></div>
+        {{if .Online}}<span class="status {{if .Configured}}live{{else}}paused{{end}}">{{if .Configured}}{{t "configured"}}{{else}}{{t "not_configured"}}{{end}}</span>
+        {{else}}<span class="status {{if .Loaded}}live{{else}}paused{{end}}">{{if .Loaded}}{{t "geoip_loaded"}}{{else}}{{t "geoip_not_loaded"}}{{end}}</span>{{end}}
+      </header>
+      {{if .Online}}
+        <div class="geoip-dataset-detail"><span>{{t "geoip_last_probe"}}</span>{{if .Task}}<strong><span class="status {{.Task.State}}">{{operationState .Task.State}}</span></strong><small>{{if .Task.CompletedAt}}{{formatUTC .Task.CompletedAt}}{{else}}{{t "running"}}{{end}}</small>{{else}}<strong>{{t "never_updated"}}</strong>{{end}}</div>
+      {{else}}
+        <div class="geoip-dataset-detail"><span>{{t "database_file"}}</span><strong>{{if .File.Exists}}{{formatBytes .File.Size}}{{else}}{{t "unavailable"}}{{end}}</strong><small>{{if .File.Exists}}{{t "last_modified"}} {{formatUTC .File.ModifiedAt}}{{if .File.Stale}} · {{t "geoip_stale"}}{{end}}{{else}}{{t "awaiting_download"}}{{end}}</small><code title="{{.Path}}">{{.Path}}</code></div>
+        <div class="geoip-dataset-detail"><span>{{t "last_update"}}</span>{{if .Task}}<strong><span class="status {{.Task.State}}">{{operationState .Task.State}}</span></strong><small>{{if .Task.CompletedAt}}{{formatUTC .Task.CompletedAt}}{{else}}{{t "running"}}{{end}}</small>{{else}}<strong>{{t "never_updated"}}</strong>{{end}}</div>
+      {{end}}
+      {{if .Task}}{{if .Task.Summary}}<div class="geoip-dataset-summary" role="status"><span>{{t "summary"}}</span><code>{{.Task.Summary}}</code></div>{{end}}{{end}}
+      <details class="geoip-dataset-editor" data-backend-config><summary>{{t "geoip_edit_backend"}}</summary><div data-editor-fields></div></details>
+      <div class="geoip-dataset-actions">
+        {{if .Online}}
+          <form method="post" action="{{appPath "/admin/settings/geoip/update"}}" data-vt-nav><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="dataset" value="{{.ID}}"><button class="button ghost" type="submit" {{if or (not .Configured) $.GeoIPPending}}disabled{{end}}>{{t "geoip_test_service"}}</button></form>
+        {{else}}
+          <form method="post" action="{{appPath "/admin/settings/geoip/update"}}" data-vt-nav><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="dataset" value="{{.ID}}"><input type="hidden" name="force" value="0"><button class="button ghost" type="submit" {{if $.GeoIPPending}}disabled{{end}}>{{t "check_now"}}</button></form>
+          <form method="post" action="{{appPath "/admin/settings/geoip/update"}}" data-auth-level="confirm" data-auth-title="{{t "force_download"}}" data-auth-message="{{t "force_download_confirm"}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="dataset" value="{{.ID}}"><input type="hidden" name="force" value="1"><button class="button primary" type="submit" {{if $.GeoIPPending}}disabled{{end}}>{{t "force_download"}}</button></form>
+        {{end}}
+      </div>
+    </article>
+    {{end}}
+  </div>
+  <div class="geoip-config-save"><span>{{t "geoip_card_config_hint"}}</span><noscript><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" form="geoip-configuration-form" autocomplete="current-password" required></label></noscript><button class="button primary" type="submit" form="geoip-configuration-form">{{t "save_geoip_settings"}}</button></div>
+</section>
+{{end}}

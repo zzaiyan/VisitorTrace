@@ -1,0 +1,88 @@
+{{define "analytics-controls"}}
+<section class="date-tools">
+  {{if not .Admin}}<div class="range-caption"><h1>{{.Site.Name}}</h1><p class="subhead">{{.Analytics.StartDate}} {{t "date_to"}} {{.Analytics.EndDate}}</p></div>{{end}}
+  <nav class="range-nav" aria-label="{{t "analytics_range"}}">
+    <a href="?range=today" {{if selected .Range "today"}}aria-current="page"{{end}}>{{t "today"}}</a>
+    <a href="?range=7d" {{if selected .Range "7d"}}aria-current="page"{{end}}>7 {{t "days"}}</a>
+    <a href="?range=30d" {{if selected .Range "30d"}}aria-current="page"{{end}}>30 {{t "days"}}</a>
+    <a href="?range=90d" {{if selected .Range "90d"}}aria-current="page"{{end}}>90 {{t "days"}}</a>
+    <a href="?range=all" {{if selected .Range "all"}}aria-current="page"{{end}}>{{t "all"}}</a>
+  </nav>
+  <details class="custom-range" {{if selected .Range "custom"}}open{{end}}>
+    <summary>{{t "custom_dates"}}</summary>
+    <form method="get">
+      <input type="hidden" name="range" value="custom">
+      <label class="field"><span>{{t "start_date"}}</span><input type="date" name="start" value="{{.Analytics.StartDate}}" required></label>
+      <label class="field"><span>{{t "end_date"}}</span><input type="date" name="end" value="{{.Analytics.EndDate}}" required></label>
+      <button class="button primary" type="submit">{{t "query"}}</button>
+    </form>
+  </details>
+</section>
+<section class="metric-strip public-metrics" aria-label="{{t "analytics_summary"}}">
+  <div>{{template "icon-eye"}}<span>{{t "pageviews"}}</span><strong>{{.Analytics.Pageviews}}</strong></div>
+  <div>{{template "icon-users"}}<span>{{t "uv_total"}}</span><strong>{{.Analytics.UniqueVisitors}}</strong></div>
+  <div>{{template "icon-pin"}}<span>{{t "cities"}}</span><strong>{{.Analytics.CityCount}}</strong></div>
+  {{if .Admin}}<div>{{template "icon-path"}}<span>{{t "path"}}</span><strong>{{.Analytics.PathCount}}</strong></div>
+  {{else}}<div>{{template "icon-globe"}}<span>{{t "countries_regions"}}</span><strong>{{.Analytics.CountryCount}}</strong></div>{{end}}
+</section>
+<p class="metric-note">{{if .Analytics.WindowDays}}{{t "window_end"}} {{.Analytics.WindowDays}} {{if and (languageIs "en") (eq .Analytics.WindowDays 1)}}day{{else}}{{t "days"}}{{end}} · {{end}}{{t "uv_hint"}}</p>
+{{end}}
+
+{{define "location-coverage"}}
+{{with .Analytics}}
+<section class="coverage">
+  <h2>{{t "coverage"}}</h2>
+  {{if .Pageviews}}
+  <dl>
+    <div><dt>{{t "countries_regions"}}</dt><dd>{{metricPercent .CountryPV .Pageviews}}</dd></div>
+    <div><dt>{{t "city"}}</dt><dd>{{metricPercent .CityPV .Pageviews}}</dd></div>
+    <div><dt>{{t "coordinates"}}</dt><dd>{{metricPercent .MappedPV .Pageviews}}</dd></div>
+    <div><dt>{{t "no_location"}}</dt><dd>{{.UnknownPV}} PV</dd></div>
+  </dl>
+  <small>{{t "coverage_help"}}</small>
+  {{else}}<p class="muted">{{t "no_data"}}</p>{{end}}
+</section>
+{{end}}
+{{end}}
+
+{{define "map-fallback"}}
+<a class="chart-fallback map-fallback" href="{{.}}" target="_blank" rel="noopener">
+  <noscript><img src="{{.}}" alt="{{t "visitor_map"}}"></noscript>
+  <span>{{t "visitor_map"}} ↗</span>
+</a>
+{{end}}
+
+{{define "analytics-scripts"}}
+<script type="application/json" id="analytics-data">{{.ChartJSON}}</script>
+<script>
+(function () {
+  const fallback = document.querySelector(".map-fallback");
+  if (!fallback) return;
+  function loadImage() {
+    if (!fallback.isConnected || document.body.classList.contains("analytics-enhanced")) return;
+    const img = document.createElement("img");
+    img.alt = fallback.textContent.trim();
+    img.src = fallback.href;
+    fallback.replaceChildren(img);
+  }
+  const timer = setTimeout(loadImage, 3000);
+  document.addEventListener("vt:before-swap", () => clearTimeout(timer), {once:true});
+})();
+</script>
+<script defer src="{{assetPath "/assets/analytics.js"}}"></script>
+{{end}}
+
+{{define "trend-panel"}}
+<div class="trend-panel">
+  <div class="section-heading"><h2>{{t "visit_trend"}}</h2></div>
+  <div id="trend-chart-interactive" class="interactive-chart trend-chart-interactive" role="img" aria-label="{{t "daily_visit_trend"}}"></div>
+  <div class="chart-fallback">
+    <div class="trend-chart" id="trend-chart" aria-label="{{t "daily_visit_trend"}}">
+      {{range .Analytics.Daily}}
+      <span class="trend-bar" style="height:{{metricPercent .Pageviews $.Analytics.MaxDailyPV}}" title="{{.Date}} · {{.Pageviews}} PV / {{.UniqueVisitors}} UV"></span>
+      {{end}}
+    </div>
+    <div class="trend-legend"><span><i class="legend-pv"></i>{{t "pageviews"}}</span><span>{{.Analytics.ActiveDays}} {{t "active_dates"}}</span></div>
+  </div>
+</div>
+{{end}}

@@ -52,6 +52,7 @@ mapControlsAPI.add({
   activate: (context) => context.reset(),
 });
 
+const motion = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
 const dataElement = document.getElementById("analytics-data");
 const trendElement = document.getElementById("trend-chart-interactive");
 const mapElement = document.getElementById("geo-chart");
@@ -212,29 +213,29 @@ function trendOptions(daily, labels, rules) {
   const pageviews = dates.map((date) => byDate.get(date)?.pageviews || 0);
   const visitors = dates.map((date) => byDate.get(date)?.unique_visitors || 0);
   return {
-    animationDuration: 260,
-    color: ["#d96e51", "#2f655a"],
+    animationDuration: motion,
+    color: ["#544ade", "#099c92"],
     grid: { left: 48, right: 20, top: 42, bottom: daily.length > 30 ? 62 : 38 },
-    legend: { top: 2, right: 8, itemWidth: 16, itemHeight: 3, textStyle: { color: "#526063" } },
+    legend: { top: 2, right: 8, itemWidth: 16, itemHeight: 3, textStyle: { color: "#4a5977" } },
     tooltip: { trigger: "axis", confine: true },
     xAxis: {
       type: "category",
       boundaryGap: false,
       data: dates,
-      axisLine: { lineStyle: { color: "#dce4e3" } },
-      axisLabel: { color: "#6e7c80", hideOverlap: true },
+      axisLine: { lineStyle: { color: "#e1e6f0" } },
+      axisLabel: { color: "#65728d", hideOverlap: true, formatter: value => value.slice(5) },
       axisTick: { show: false },
     },
     yAxis: {
       type: "value",
       minInterval: 1,
-      axisLabel: { color: "#6e7c80" },
-      splitLine: { lineStyle: { color: "#edf1ef" } },
+      axisLabel: { color: "#65728d" },
+      splitLine: { lineStyle: { color: "#e9edf6" } },
     },
     dataZoom: daily.length > 30
       ? [
           { type: "inside", start: Math.max(0, 100 - (30 / daily.length) * 100), end: 100 },
-          { type: "slider", height: 16, bottom: 8, borderColor: "#dce4e3", fillerColor: "rgba(47,101,90,.15)" },
+          { type: "slider", height: 16, bottom: 8, borderColor: "#e1e6f0", fillerColor: "rgba(77,70,227,.13)" },
         ]
       : [],
     series: [
@@ -243,12 +244,12 @@ function trendOptions(daily, labels, rules) {
         type: "line",
         data: pageviews,
         symbol: "circle",
-        symbolSize: 5,
-        lineStyle: { width: 2 },
-        areaStyle: { opacity: 0.08 },
+        symbolSize: 6,
+        lineStyle: { width: 2.5 },
+        areaStyle: { opacity: 0.14 },
         markLine: rules.length ? {
           symbol: "none",
-          lineStyle: { color: "#d9a942", type: "dashed", width: 1 },
+          lineStyle: { color: "#efaa4a", type: "dashed", width: 1 },
           label: { color: "#765b10", formatter: (params) => `${params.data.windowDays} ${labels.days || "days"}` },
           data: rules.map((rule) => ({ xAxis: rule.effective_date, windowDays: rule.window_days })),
         } : undefined,
@@ -258,8 +259,8 @@ function trendOptions(daily, labels, rules) {
         type: "line",
         data: visitors,
         symbol: "circle",
-        symbolSize: 5,
-        lineStyle: { width: 2 },
+        symbolSize: 6,
+        lineStyle: { width: 2.5 },
       },
     ],
   };
@@ -272,7 +273,7 @@ function mapOptions(points, labels) {
   }));
   const maxPV = Math.max(1, ...points.map((point) => point.pv || 0));
   return {
-    animationDuration: 260,
+    animationDuration: motion,
     tooltip: {
       trigger: "item",
       confine: true,
@@ -292,8 +293,8 @@ function mapOptions(points, labels) {
       bottom: 6,
       left: 2,
       right: 2,
-      itemStyle: { areaColor: "#e7edeb", borderColor: "#aebdb9", borderWidth: 0.7 },
-      emphasis: { itemStyle: { areaColor: "#dce8e3" }, label: { show: false } },
+      itemStyle: { areaColor: "#dfe5f7", borderColor: "#a1accf", borderWidth: 0.7 },
+      emphasis: { itemStyle: { areaColor: "#c7cdfb" }, label: { show: false } },
       select: { disabled: true },
     },
     series: [{
@@ -302,7 +303,7 @@ function mapOptions(points, labels) {
       coordinateSystem: "geo",
       data: values,
       symbolSize: (value) => 5 + Math.sqrt((value[2] || 0) / maxPV) * 15,
-      itemStyle: { color: "#d96e51", opacity: 0.82, borderColor: "#ffffff", borderWidth: 0.8 },
+      itemStyle: { color: "#5546e6", opacity: 0.85, borderColor: "#ffffff", borderWidth: 1.5, shadowBlur: 9, shadowColor: "#6058ed66" },
       emphasis: { scale: 1.35, itemStyle: { opacity: 1 } },
     }],
   };
@@ -311,20 +312,20 @@ function mapOptions(points, labels) {
 function barOptions(items, labels) {
   const values = items.slice(0, 12).reverse();
   return {
-    animationDuration: 260,
-    color: ["#d96e51"],
+    animationDuration: motion,
+    color: ["#544ade"],
     grid: { left: 12, right: 18, top: 8, bottom: 26, containLabel: true },
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, confine: true },
-    xAxis: { type: "value", minInterval: 1, axisLabel: { color: "#6e7c80" }, splitLine: { lineStyle: { color: "#edf1ef" } } },
-    yAxis: { type: "category", data: values.map((item) => item.value), axisLabel: { color: "#526063", width: 150, overflow: "truncate" }, axisTick: { show: false }, axisLine: { show: false } },
-    series: [{ name: labels.pageviews || "Pageviews", type: "bar", data: values.map((item) => item.pageviews), barMaxWidth: 14 }],
+    xAxis: { type: "value", minInterval: 1, axisLabel: { color: "#65728d" }, splitLine: { lineStyle: { color: "#e9edf6" } } },
+    yAxis: { type: "category", data: values.map((item) => item.value), axisLabel: { color: "#4a5977", width: 150, overflow: "truncate" }, axisTick: { show: false }, axisLine: { show: false } },
+    series: [{ name: labels.pageviews || "Pageviews", type: "bar", data: values.map((item) => item.pageviews), barMaxWidth: 14, itemStyle: { borderRadius: 4 } }],
   };
 }
 
 function pieOptions(items, labels) {
   return {
-    animationDuration: 260,
-    color: ["#2f655a", "#d96e51", "#d9a942", "#6e7c80", "#8aa9a2", "#c89583"],
+    animationDuration: motion,
+    color: ["#099c92", "#544ade", "#efaa4a", "#65728d", "#8aa9a2", "#c89583"],
     tooltip: { trigger: "item", confine: true, formatter: `{b}<br>${labels.pageviews || "Pageviews"}: {c} ({d}%)` },
     series: [{
       name: labels.share || "Share",
@@ -332,7 +333,7 @@ function pieOptions(items, labels) {
       radius: ["42%", "72%"],
       center: ["50%", "48%"],
       avoidLabelOverlap: true,
-      label: { color: "#526063", fontSize: 10, formatter: "{b}" },
+      label: { color: "#4a5977", fontSize: 10, formatter: "{b}" },
       labelLine: { length: 7, length2: 5 },
       data: items.slice(0, 8).map((item) => ({ name: item.value, value: item.pageviews })),
     }],

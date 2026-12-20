@@ -6,7 +6,7 @@ This guide is for contributors working on VisitorTrace or integrating its deploy
 
 ## Design Boundary
 
-VisitorTrace is a single-process Go service. Production requires only the executable, a SQLite database, and a local GeoIP MMDB. It does not require Node.js, Redis, a message broker, or a separate task service. The Admin Console and Public Analytics are server-rendered, and browser assets are embedded in the executable.
+VisitorTrace is a single-process Go service. Production uses a Go executable and SQLite. Location providers can use local MMDB or xdb files, online services, or both. It does not require Node.js, Redis, a message broker, or a separate task service. The Admin Console and Public Analytics are server-rendered, and browser assets are embedded in the executable.
 
 Package responsibilities:
 
@@ -34,6 +34,8 @@ go mod verify
 
 `make check` runs the regular tests and static analysis. `tools/preview-demo.sh` provides a local manual-preview environment with generated data. It restarts the service after a requested restart or backup restore; press `Ctrl-C` to stop the preview and remove its temporary data.
 
+For the optional browser smoke test, start `tools/preview-demo.sh`. In a second terminal with `playwright-core` available, run `CHROME_BIN=/path/to/chrome node tools/test-browser.cjs`. If you override the demo port or password, set the same environment variables in both terminals.
+
 ## GeoIP Integration Verification
 
 The regular test suite never downloads GeoIP data or requires provider credentials. To verify real databases and official update flows, copy `docs/geoip-test.example.json` to the ignored local file `.geoip-test.json` and fill in the database paths, test IPs, and credentials:
@@ -52,13 +54,29 @@ The configuration keeps test addresses and credentials apart: `ips` lists the sh
 
 The file is ignored by Git and the integration test uses an in-memory logger, so credentials are not committed or printed. MaxMind entries use `account_id` and `license_key`; IP2Location entries use `token`; DB-IP requires no credential. The test performs live network requests and may download a large database, so run it manually rather than from the default `make check` target.
 
-Node.js is needed only when changing the Public Analytics interaction bundle or basemap. `web/analytics-entry.js` imports selected ECharts modules, while `web/assets/world.geo.json` and the SVG basemap come from the same vendored `@surbowl/world-geo-json-zh` 2.1.5 source (see [basemap provenance](../tools/basemap/README.md)); the generator preserves small islands and ten-dash polygons. Run:
+## Interface and artwork
+
+Rebuild the Go executable to pick up changes to templates and CSS.
+
+| Task | Source |
+| --- | --- |
+| Shared layout, navigation, and icons | [layout.html](../internal/server/templates/layout.html) and [parts](../internal/server/templates/parts/) |
+| Site sections and administrator settings | [site](../internal/server/templates/site/) and [settings](../internal/server/templates/settings/) |
+| Colors, typography, and responsive layouts | [styles](../internal/server/assets/styles/), joined in filename order into a single stylesheet |
+| Navigation and dashboard controls | [app-entry.js](../web/app-entry.js) and [console.js](../web/console.js) |
+| Collection and embedded maps | [tracker.js](../internal/server/assets/tracker.js), embedded directly by Go |
+
+Release chart instances and listeners on `vt:before-swap`. Use `vt:after-swap` to restore controls once the new body and URL are in place. Test direct fragment links, in-app navigation, browser history, and the no-script fallback.
+
+The [brand mark](../internal/server/assets/mark.svg) also serves as the favicon. To regenerate the banner and login artwork, run `CHROME_BIN=/path/to/chrome node tools/build-brand.cjs` from the repository root with Chromium and `playwright-core` available. The decorative dots use the project's basemap. The analytics maps retain their full geometry. Capture documentation screenshots with demo data only.
+
+Use Node.js 24 to rebuild browser bundles. `web/analytics-entry.js` imports selected ECharts modules, while `web/assets/world.geo.json` and the SVG basemap come from the same vendored `@surbowl/world-geo-json-zh` 2.1.5 source (see [basemap provenance](../tools/basemap/README.md)); the generator preserves small islands and ten-dash polygons. Run:
 
 ```sh
 make frontend
 ```
 
-This installs the locked dependencies from `package-lock.json` and regenerates the committed `internal/server/assets/analytics.js`, `.br`, and `.gz` files. Go embeds those artifacts, so production does not require Node.js and does not spend request-time CPU compressing the bundle. If enhancement fails, server-rendered statistics, the date-linked SVG map, and the basic trend must remain usable.
+This installs the locked dependencies from `package-lock.json` and regenerates `app.js`, `analytics.js`, and their compressed variants under `internal/server/assets/`. Go embeds those artifacts, so production does not require Node.js and does not spend request-time CPU compressing the bundle. If enhancement fails, server-rendered statistics, the date-linked SVG map, and the basic trend must remain usable.
 
 ## Database Evolution
 
@@ -84,7 +102,7 @@ The Administrator password is stored as an Argon2id hash. Both the Admin Console
 
 A Site-data reset first disables ingestion and publication in the same transaction, then removes records, visitor registrations, aggregates, and map locations and rotates the Site HMAC key. Permanent deletion also disables external behavior before foreign-key cascading cleanup. The HTTP layer additionally requires both the Administrator password and exact Site display name.
 
-The GeoIP resolver opens one configured provider at a time. `provider_dbip.go`, `provider_maxmind.go`, and `provider_ip2location.go` each own database validation, schema mapping, attribution, and the official update profile. The shared resolver only opens MMDB files, selects an adapter, and returns the common `geoip.Location` fields. DB-IP and MaxMind use the nested country/subdivision/city/location shape; IP2Location primarily uses its flat country/region/city/latitude/longitude shape and also accepts its MaxMind-compatible MMDB variant.
+Each local resolver opens one provider. The resolution chain combines providers. `provider_dbip.go`, `provider_maxmind.go`, and `provider_ip2location.go` each own database validation, schema mapping, attribution, and the official update profile. The shared resolver only opens MMDB files, selects an adapter, and returns the common `geoip.Location` fields. DB-IP and MaxMind use the nested country/subdivision/city/location shape; IP2Location primarily uses its flat country/region/city/latitude/longitude shape and also accepts its MaxMind-compatible MMDB variant.
 
 The updater runs at startup and every 24 hours. Provider profiles choose calendar-month freshness for DB-IP/IP2Location and a 72-hour freshness interval for MaxMind. Official MaxMind requests use Basic Authentication; IP2Location receives its Download Token as a query parameter. Authentication is host-bound and is never attached to custom mirrors. Raw MMDB, gzip MMDB, tar.gz, and ZIP containers are identified by content; an archive must contain exactly one MMDB. `{YYYY-MM}` expands using the UTC month. Downloaded input is limited to 1 GiB and the expanded MMDB to 2 GiB. A configured SHA-256 sidecar verifies the downloaded container first; full MMDB verification always follows. The candidate is created on the target filesystem and activated by rename, preserving the prior file as `.previous`. The service swaps resolvers behind a mutex so an old reader is not closed during an active lookup.
 
@@ -133,15 +151,15 @@ A production binary with self-update enabled can still be built locally:
 
 ```sh
 make build \
-  VERSION=0.4.6 \
+  VERSION=0.5.0 \
   UPDATE_PUBLIC_KEY="BASE64_RAW_ED25519_PUBLIC_KEY"
 ```
 
 Releases use semantic-version tags. Once CI on `main` is green, create and push a tag:
 
 ```sh
-git tag -a v0.4.6 -m "VisitorTrace v0.4.6"
-git push origin v0.4.6
+git tag -a v0.5.0 -m "VisitorTrace v0.5.0"
+git push origin v0.5.0
 ```
 
 `.github/workflows/release.yml` reruns the tests, builds `visitortrace-<version>-linux-amd64` and `visitortrace-<version>-linux-arm64` with `CGO_ENABLED=0`, and embeds the version, commit, build time, database schema, and public key. It derives SHA-256 digests, sizes, and the update manifest from the actual files, then verifies the result with the final public key. Each Release also carries the unmodified GPL text and a source archive generated from the same tagged commit; all files are covered by `checksums.txt`. Verified assets are uploaded to a draft Release and published only after every step succeeds. A rerun can refresh that draft but cannot overwrite an already published release. SemVer tags containing `-` become prereleases and do not replace the stable `releases/latest` target.
@@ -150,10 +168,10 @@ To generate a manifest locally:
 
 ```sh
 go run ./tools/release-manifest generate \
-  --version 0.4.6 \
-  --published-at 2026-11-14T00:00:00Z \
-  --asset linux-amd64=dist/visitortrace-0.4.6-linux-amd64 \
-  --asset linux-arm64=dist/visitortrace-0.4.6-linux-arm64 \
+  --version 0.5.0 \
+  --published-at 2026-12-20T00:00:00Z \
+  --asset linux-amd64=dist/visitortrace-0.5.0-linux-amd64 \
+  --asset linux-arm64=dist/visitortrace-0.5.0-linux-arm64 \
   --output manifest.unsigned.json
 
 go run ./tools/release-manifest sign \

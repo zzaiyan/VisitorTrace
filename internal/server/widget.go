@@ -80,14 +80,9 @@ func (s *Server) widgetFrame(w http.ResponseWriter, r *http.Request) {
 	etag := fmt.Sprintf("\"%x\"", sum[:16])
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	setWidgetFrameHeaders(w)
-	w.Header().Set("ETag", etag)
 	w.Header().Set("Vary", "Accept-Language")
-	if r.Header.Get("If-None-Match") == etag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write(body)
+	writePublicBody(w, r, body, etag)
 }
 
 func (s *Server) renderWidgetFrame(configuredSite store.Site, width, height int, svgBody []byte, language string) ([]byte, error) {

@@ -1,0 +1,42 @@
+{{define "settings-updates"}}
+<section class="section-block" id="self-update">
+  <div class="section-heading"><div><p class="eyebrow">Update</p><h2>{{t "version_update"}}</h2></div><span class="muted">{{t "current"}} {{.CurrentVersion}}</span></div>
+  <div class="update-status">
+    <div><span>{{t "stable_path"}}</span><code>{{.StableExecutable}}</code></div>
+    <div><span>{{t "signature_verification"}}</span><strong>{{if .UpdateKeyReady}}{{t "configured"}}{{else}}{{t "not_configured"}}{{end}}</strong></div>
+    <div><span>{{t "launch_mode"}}</span><strong>{{if .RunningFromStablePath}}{{t "stable_launch"}}{{else}}{{t "needs_adjustment"}}{{end}}</strong></div>
+  </div>
+  <div class="update-methods">
+    <div class="update-method">
+      <div class="update-method-heading"><h3>{{t "online_update"}}</h3><p>{{t "online_update_help"}}</p></div>
+      <form method="post" action="{{appPath "/admin/settings/update"}}" class="update-form" data-auth-level="password" data-auth-title="{{t "check_and_update"}}" data-auth-message="{{t "online_update_help"}}">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <noscript><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" autocomplete="current-password" minlength="8" maxlength="128" required></label></noscript>
+        <button class="button primary" type="submit" {{if or (not .UpdateKeyReady) (not .RunningFromStablePath)}}disabled{{end}}>{{t "check_and_update"}}</button>
+      </form>
+    </div>
+    <div class="update-method">
+      <div class="update-method-heading"><h3>{{t "local_update"}}</h3><p>{{t "local_update_help"}}</p></div>
+      <form method="post" action="{{appPath "/admin/settings/update/local"}}" enctype="multipart/form-data" class="local-update-form" data-auth-level="password" data-auth-title="{{t "install_local_update"}}" data-auth-message="{{t "local_update_help"}}">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <div class="update-file-grid">
+          <label class="field"><span>{{t "signed_manifest"}}</span><input type="file" name="manifest" accept="application/json,.json" required></label>
+          <label class="field"><span>{{t "release_binary"}} <code>{{.UpdatePlatform}}</code></span><input type="file" name="binary" required></label>
+        </div>
+        <div class="update-submit-row">
+          <noscript><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" autocomplete="current-password" minlength="8" maxlength="128" required></label></noscript>
+          <button class="button primary" type="submit" {{if or (not .UpdateKeyReady) (not .RunningFromStablePath)}}disabled{{end}}>{{t "install_local_update"}}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+<section class="section-block settings-restart" id="restart">
+  <div class="section-heading"><div><p class="eyebrow">Service</p><h2>{{t "restart_service"}}</h2><p class="subhead">{{if .RestartPending}}{{t "restart_pending_help"}}{{else}}{{t "restart_optional_help"}}{{end}}</p></div>{{if .RestartPending}}<span class="status paused">{{t "restart_pending_label"}}</span>{{end}}</div>
+  <form method="post" action="{{appPath "/admin/settings/restart"}}" data-auth-level="password" data-auth-title="{{t "restart_service"}}" data-auth-message="{{t "restart_confirm"}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <noscript><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" autocomplete="current-password" required></label></noscript>
+    <button class="button {{if .RestartPending}}primary{{else}}ghost{{end}}" type="submit">{{t "restart_service"}}</button>
+  </form>
+</section>
+{{end}}

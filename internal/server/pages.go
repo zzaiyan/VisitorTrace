@@ -24,12 +24,31 @@ import (
 	"github.com/zzaiyan/VisitorTrace/internal/store"
 )
 
-//go:embed templates/*.html assets/admin.css assets/analytics.js assets/analytics.js.gz assets/analytics.js.br assets/app.js assets/app.js.gz assets/app.js.br
+//go:embed templates/*.html templates/parts/*.html templates/site/*.html templates/settings/*.html assets/styles/*.css assets/mark.svg assets/atlas.webp assets/analytics.js assets/analytics.js.gz assets/analytics.js.br assets/app.js assets/app.js.gz assets/app.js.br
 var pageAssets embed.FS
+
+// Serve one stylesheet without adding a CSS build step.
+var consoleStyles = func() []byte {
+	files, err := pageAssets.ReadDir("assets/styles")
+	if err != nil {
+		panic(err)
+	}
+	var out bytes.Buffer
+	for _, file := range files {
+		data, err := pageAssets.ReadFile("assets/styles/" + file.Name())
+		if err != nil {
+			panic(err)
+		}
+		out.Write(data)
+		out.WriteByte('\n')
+	}
+	return out.Bytes()
+}()
 
 var pageAssetRevision = func() string {
 	hash := sha256.New()
-	for _, name := range []string{"assets/admin.css", "assets/analytics.js", "assets/app.js"} {
+	hash.Write(consoleStyles)
+	for _, name := range []string{"assets/mark.svg", "assets/atlas.webp", "assets/analytics.js", "assets/app.js"} {
 		data, err := pageAssets.ReadFile(name)
 		if err == nil {
 			_, _ = hash.Write(data)
@@ -72,8 +91,11 @@ type siteSummary struct {
 
 type adminDashboardData struct {
 	pageLayout
-	SiteCount  int
-	Operations operations.Snapshot
+	Sites       []store.SiteActivity
+	Days        [7]store.DailyMetric
+	ActiveSites int
+	MaxPV       int64
+	Operations  operations.Snapshot
 }
 
 type adminSitesData struct {
@@ -157,19 +179,42 @@ type adminAnalyticsData struct {
 	ChartJSON template.JS
 }
 
-func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, page string, data any) {
-	lang := "zh-CN"
-	if provider, ok := data.(interface{ PageLanguage() string }); ok && validLanguage(provider.PageLanguage()) {
-		lang = provider.PageLanguage()
+// Keep parsed templates immutable. Language and links are bound on a private clone.
+func (s *Server) pageTemplate(page string) (*template.Template, error) {
+	base, ok := s.pageTemplates.Load(page)
+	if !ok {
+		patterns := []string{"templates/layout.html", "templates/parts/*.html", "templates/" + page + ".html"}
+		if page == "settings" || page == "site" {
+			patterns = append(patterns, "templates/"+page+"/*.html")
+		}
+		parsed, err := template.New("layout.html").Funcs(s.pageFuncs(nil, "")).ParseFS(pageAssets, patterns...)
+		if err != nil {
+			return nil, err
+		}
+		base, _ = s.pageTemplates.LoadOrStore(page, parsed)
 	}
-	s.rememberRequestedLanguage(w, r)
-	templates, err := template.New("layout.html").Funcs(template.FuncMap{
-		"t":                func(key string) string { return translate(lang, key) },
-		"language":         func() string { return lang },
-		"languageIs":       func(want string) bool { return lang == want },
-		"languageURL":      func(want string) string { return s.appPath(languageURL(r, want)) },
-		"appPath":          s.appPath,
-		"assetPath":        func(value string) string { return s.appPath(value) + "?v=" + pageAssetRevision },
+	return base.(*template.Template).Clone()
+}
+
+func (s *Server) pageFuncs(r *http.Request, lang string) template.FuncMap {
+	return template.FuncMap{
+		"t":           func(key string) string { return translate(lang, key) },
+		"language":    func() string { return lang },
+		"languageIs":  func(want string) bool { return lang == want },
+		"languageURL": func(want string) string { return s.appPath(languageURL(r, want)) },
+		"appPath":     s.appPath,
+		"assetPath":   func(value string) string { return s.appPath(value) + "?v=" + pageAssetRevision },
+		"daysAgo":     func(index int) int { return 6 - index },
+		"inputTime": func(value string) string {
+			if value == "" {
+				return ""
+			}
+			stamp, err := parseUTCFilterTime(value)
+			if err != nil {
+				return ""
+			}
+			return stamp.Format("2006-01-02T15:04:05.000")
+		},
 		"formatCount":      func(value int64) string { return strconv.FormatInt(value, 10) },
 		"formatTime":       func(value time.Time) string { return value.Local().Format("2006-01-02 15:04:05") },
 		"formatUTC":        formatUTCValue,
@@ -196,11 +241,22 @@ func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, page string,
 		},
 		"mapShow":  func(options maprender.Options, key string) bool { return options.Show[key] },
 		"selected": func(actual, want string) bool { return actual == want },
-	}).ParseFS(pageAssets, "templates/layout.html", "templates/"+page+".html")
+	}
+}
+
+func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, page string, data any) {
+	lang := "zh-CN"
+	if provider, ok := data.(interface{ PageLanguage() string }); ok && validLanguage(provider.PageLanguage()) {
+		lang = provider.PageLanguage()
+	}
+	s.rememberRequestedLanguage(w, r)
+	templates, err := s.pageTemplate(page)
 	if err != nil {
+		s.logger.Error("parse page", "page", page, "error", err)
 		http.Error(w, "template unavailable", http.StatusInternalServerError)
 		return
 	}
+	templates.Funcs(s.pageFuncs(r, lang))
 	var output bytes.Buffer
 	if err := templates.ExecuteTemplate(&output, "layout", data); err != nil {
 		s.logger.Error("render page failed", "page", page, "error", err)
@@ -208,6 +264,10 @@ func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, page string,
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if page == "public-analytics" {
+		writePublicBody(w, r, output.Bytes(), "")
+		return
+	}
 	_, _ = output.WriteTo(w)
 }
 
@@ -223,12 +283,22 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sites, err := s.Store.ListSites(r.Context())
+	sites, err := s.Store.Activity(r.Context(), time.Now())
 	if err != nil {
 		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_sites"))
 		return
 	}
-	result := adminDashboardData{pageLayout: s.adminLayout(r, session, translate(adminLanguage(r), "dashboard"), "dashboard"), SiteCount: len(sites)}
+	result := adminDashboardData{pageLayout: s.adminLayout(r, session, translate(adminLanguage(r), "dashboard"), "dashboard"), Sites: sites, MaxPV: 1}
+	for _, site := range sites {
+		if site.Days[6].Pageviews > 0 {
+			result.ActiveSites++
+		}
+		for i, day := range site.Days {
+			result.Days[i].Pageviews += day.Pageviews
+			result.Days[i].UniqueVisitors += day.UniqueVisitors
+			result.MaxPV = max(result.MaxPV, result.Days[i].Pageviews)
+		}
+	}
 	result.Operations = operations.Collect(r.Context(), s.Config, s.Store, s.Started, time.Now())
 	result.Flash = adminFlash(r)
 	s.renderPage(w, r, "dashboard", result)
@@ -245,12 +315,13 @@ func (s *Server) adminSites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result := adminSitesData{pageLayout: s.adminLayout(r, session, translate(adminLanguage(r), "sites"), "sites")}
+	overviews, err := s.Store.SiteOverviews(r.Context())
+	if err != nil {
+		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_site_stats"))
+		return
+	}
 	for _, site := range sites {
-		overview, err := s.Store.SiteOverview(r.Context(), site.ID)
-		if err != nil {
-			s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_site_stats"))
-			return
-		}
+		overview := overviews[site.ID]
 		preset, err := maprender.ParsePresetJSON(site.MapPresetJSON)
 		if err != nil {
 			s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_preset"))
@@ -790,7 +861,7 @@ func (s *Server) publicAnalyticsMap(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=60")
-	_, _ = w.Write(body)
+	writePublicBody(w, r, body, "")
 }
 
 type analyticsChartPoint struct {
@@ -881,7 +952,17 @@ func (s *Server) analyticsRange(r *http.Request, site store.Site) (string, strin
 		}
 		return start, finish, rangeName, nil
 	case "custom":
-		return r.URL.Query().Get("start"), r.URL.Query().Get("end"), rangeName, nil
+		start, finish := r.URL.Query().Get("start"), r.URL.Query().Get("end")
+		first, e1 := time.Parse(time.DateOnly, start)
+		last, e2 := time.Parse(time.DateOnly, finish)
+		if e1 != nil || e2 != nil || last.Before(first) || last.After(first.AddDate(100, 0, 0)) {
+			lang := adminLanguage(r)
+			if strings.HasPrefix(r.URL.Path, "/public/") {
+				lang = publicLanguage(r, site.PublicLanguage)
+			}
+			return "", "", "", fmt.Errorf("%s", translate(lang, "invalid_dates"))
+		}
+		return start, finish, rangeName, nil
 	default:
 		return "", "", "", fmt.Errorf("unsupported analytics range")
 	}
@@ -898,14 +979,9 @@ func (s *Server) redirectWithError(w http.ResponseWriter, r *http.Request, path,
 }
 
 func (s *Server) adminAssets(w http.ResponseWriter, r *http.Request) {
-	data, err := pageAssets.ReadFile("assets/admin.css")
-	if err != nil {
-		http.Error(w, "asset unavailable", http.StatusInternalServerError)
-		return
-	}
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	_, _ = w.Write(data)
+	writePublicBody(w, r, consoleStyles, "")
 }
 
 func (s *Server) scriptAsset(name string) http.HandlerFunc {
@@ -913,10 +989,11 @@ func (s *Server) scriptAsset(name string) http.HandlerFunc {
 		asset := "assets/" + name
 		encoding := ""
 		accepted := r.Header.Get("Accept-Encoding")
-		if strings.Contains(accepted, "br") {
+		br, gz := encodingQuality(accepted, "br"), encodingQuality(accepted, "gzip")
+		if br > 0 && br >= gz {
 			asset += ".br"
 			encoding = "br"
-		} else if strings.Contains(accepted, "gzip") {
+		} else if gz > 0 {
 			asset += ".gz"
 			encoding = "gzip"
 		}

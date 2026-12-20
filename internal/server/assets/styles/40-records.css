@@ -1,0 +1,282 @@
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: white;
+}
+.records-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.records-heading-actions form {
+  margin: 0;
+}
+.record-geoip-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  align-items: center;
+  margin: -4px 0 18px;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f0f6f3;
+  font-size: 13px;
+}
+.record-geoip-progress strong {
+  font-size: 13px;
+}
+.record-geoip-progress progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+.record-geoip-progress small {
+  grid-column: 2;
+  grid-row: 1;
+  font-variant-numeric: tabular-nums;
+}
+.record-geoip-progress.failed {
+  border-color: var(--danger);
+  background: #fff5f2;
+  color: var(--danger);
+}
+.site-recent-records {
+  max-height: 320px;
+  overflow: auto;
+}
+.site-recent-records thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: white;
+}
+.site-recent-records .recent-page {
+  min-width: 190px;
+}
+.site-recent-records .recent-page code,
+.site-recent-records .recent-client span,
+.site-recent-records .recent-client small {
+  display: block;
+}
+.site-recent-records .recent-page small,
+.site-recent-records .recent-client small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+th {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #edf1ef;
+  white-space: nowrap;
+}
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+tbody tr:hover {
+  background: #f4f6fe;
+}
+.empty-cell {
+  padding: 34px;
+  color: var(--muted);
+  text-align: center;
+}
+.digest {
+  color: var(--muted);
+}
+.method-badge {
+  display: inline-block;
+  min-width: 42px;
+  padding: 4px 7px;
+  border: 1px solid #b9ccc6;
+  background: #edf5f1;
+  color: var(--accent-strong);
+  font-size: 9px;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+.method-badge.image {
+  border-color: #dfc4b8;
+  background: #fff4ef;
+  color: #a65035;
+}
+.records-filter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.records-filter .form-actions {
+  align-self: end;
+}
+.pagination {
+  display: flex;
+  min-height: 42px;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.aggregate-export {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1fr auto;
+  gap: 14px;
+  align-items: end;
+}
+/* Frequent filters stay visible. Detailed filters can be used without JS. */
+.advanced {
+  grid-column: 1 / -1;
+}
+.advanced > summary {
+  padding: 8px 0;
+}
+.advanced .records-filter {
+  padding: 14px 0;
+}
+.records-filter > .form-actions {
+  grid-row: 1;
+  grid-column: 4;
+}
+.records-filter > .form-actions button {
+  width: 100%;
+  min-height: 42px;
+}
+@media (max-width: 1024px) {
+  .records-filter-section .records-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .records-filter > .form-actions {
+    grid-row: 2;
+    grid-column: 2;
+  }
+}
+.records-filter .advanced[open] + .form-actions {
+  grid-row: auto;
+  grid-column: 1 / -1;
+  justify-content: end;
+}
+.records-filter .advanced[open] + .form-actions button {
+  max-width: 240px;
+}
+.record-list {
+  border: 0;
+  overflow: visible;
+}
+.record-list table {
+  table-layout: fixed;
+}
+.record-list th {
+  font-size: 12px;
+  background: var(--paper);
+}
+.record-list td {
+  vertical-align: top;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.record-list td small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.record-list td code {
+  font-size: 12px;
+}
+.record-list th:first-child {
+  width: 24%;
+}
+.record-list th:nth-child(2) {
+  width: 28%;
+}
+.record-list th:last-child {
+  width: 14%;
+}
+.record-list tr:has(details[open]) {
+  background: #f8f8ff;
+}
+.record-list td:last-child {
+  position: relative;
+}
+.mobile-detail summary {
+  padding: 4px 0;
+}
+.mobile-detail dl {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
+  margin: 18px 0 0 auto;
+  width: min(460px, 65vw);
+  float: right;
+  gap: 8px 12px;
+  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: white;
+}
+.mobile-detail dt {
+  color: var(--muted);
+}
+.mobile-detail dd {
+  margin: 0;
+}
+.exports summary {
+  font-size: 15px;
+}
+.exports form {
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .record-list table,
+  .record-list tbody {
+    display: block;
+  }
+  .record-list thead {
+    display: none;
+  }
+  .record-list tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 12px 0;
+    column-gap: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .record-list td {
+    padding: 3px 0;
+    border: 0;
+  }
+  .record-list td:is(:first-child, :nth-child(2), .mobile-detail) {
+    grid-column: 1/-1;
+  }
+  .record-list td:nth-child(2) code {
+    font-size: 14px;
+    font-weight: 620;
+  }
+  .record-list time {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .record-list td:first-child small {
+    display: inline;
+    margin-inline-start: 6px;
+  }
+  .mobile-detail dl {
+    float: none;
+    width: 100%;
+  }
+}

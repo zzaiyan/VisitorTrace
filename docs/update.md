@@ -4,6 +4,16 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.5.0 - 2026-12-20
+
+- Explore traffic from the redesigned dashboard. Switch between pageviews and visitors, jump to a site's records, and open a section directly from a bookmark. The console and public reports have new desktop and mobile layouts.
+- Search IPs, paths, and cities together. Relative time filters keep the same bounds during pagination and CSV export. Expand a row for details.
+- Analytics now include zero-traffic dates, full city, country and path counts beyond the top 12, and location coverage in the console. Cumulative UV is still counted per host and deduplication window.
+- Client-side routers can opt into `data-mode="navigation"` or `data-mode="manual"`. Existing embeds keep their original counting behavior.
+- Reduce map downloads through compression and deferred SVG fallback. Batch site queries and reuse parsed page templates.
+- Fix skipped records when several visits share a millisecond. Apply foreign keys and the busy timeout to every SQLite connection so site deletion consistently cleans up associated data.
+- SQLite Schema remains at 12. The update does not remove orphaned rows from earlier versions.
+
 ## 0.4.6 - 2026-11-14
 
 - World maps use the pinned community dataset `@surbowl/world-geo-json-zh` 2.1.5, which includes China-related boundary adjustments, Taiwan within China's geometry, Diaoyu/Chiwei islands, South China Sea islands, and the ten-dash line. SVG and interactive maps share this source; small islands and dashes are retained.

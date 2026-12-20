@@ -1,0 +1,262 @@
+{{define "site-scripts"}}
+<script>
+(function () {
+  var help = document.querySelector("[data-url-override-help]");
+  if (help) {
+    var trigger = help.querySelector(".url-override-trigger");
+    var panel = help.querySelector(".url-override-panel");
+    var close = help.querySelector(".url-override-close");
+    var hideTimer;
+    var suppressTriggerFocus = false;
+    function setOpen(open) {
+      clearTimeout(hideTimer);
+      panel.hidden = !open;
+      trigger.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    function hideSoon() {
+      clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(function () {
+        if (!help.matches(":hover") && document.activeElement !== trigger && !panel.contains(document.activeElement)) setOpen(false);
+      }, 120);
+    }
+    help.addEventListener("pointerenter", function (event) { if (event.pointerType !== "touch") setOpen(true); });
+    help.addEventListener("pointerleave", hideSoon);
+    trigger.addEventListener("focus", function () {
+      if (suppressTriggerFocus) {
+        suppressTriggerFocus = false;
+        return;
+      }
+      setOpen(true);
+    });
+    trigger.addEventListener("click", function () { setOpen(panel.hidden); });
+    trigger.addEventListener("blur", hideSoon);
+    close.addEventListener("click", function () { suppressTriggerFocus = true; setOpen(false); trigger.focus(); });
+    var dismissOnPointerDown = function (event) { if (!help.contains(event.target)) setOpen(false); };
+    document.addEventListener("pointerdown", dismissOnPointerDown);
+    document.addEventListener("vt:before-swap", function () { document.removeEventListener("pointerdown", dismissOnPointerDown); }, { once: true });
+    help.addEventListener("keydown", function (event) { if (event.key === "Escape") { event.preventDefault(); setOpen(false); trigger.focus(); } });
+  }
+  var form = document.getElementById("preset-form");
+  var previewSurface = document.querySelector(".preview-surface");
+  var widgetPreview = document.getElementById("preset-widget-preview");
+  var imagePreview = document.getElementById("preset-image-preview");
+  var overrideExample = document.querySelector(".url-override-example");
+  var modeButtons = Array.prototype.slice.call(document.querySelectorAll("[data-preview-mode]"));
+  if (!form || !previewSurface || !widgetPreview || !imagePreview || !modeButtons.length) return;
+  var resetButton = form.querySelector("[data-reset-preset]");
+  var defaultPreset = {};
+  try { defaultPreset = JSON.parse(form.dataset.defaultPreset || "{}"); } catch (_) {}
+  var timer;
+  var activeMode = "widget";
+  var loadedURLs = { widget: widgetPreview.src, image: "" };
+  function previewQuery() {
+    var data = new FormData(form);
+    var query = new URLSearchParams();
+    ["w","h","title","pv_label","uv_label","fs","land","border","text","marker","metric"].forEach(function (key) {
+      var value = data.get(key);
+      if (value !== null) query.set(key, value);
+    });
+    query.set("bg", data.get("bg_transparent") === "on" ? "transparent" : data.get("bg_color"));
+    var show = ["title","pv","uv"].filter(function (key) { return data.get("show_" + key) === "on"; });
+    query.set("show", show.length ? show.join(",") : "none");
+    return query;
+  }
+  function previewURL(base, query) {
+    var url = new URL(base, window.location.href);
+    query.forEach(function (value, key) { url.searchParams.set(key, value); });
+    return url.href;
+  }
+  function updateOverrideExample(query) {
+    if (!overrideExample) return;
+    overrideExample.textContent = "?" + query.toString();
+  }
+  function sizeWidget(width, height) {
+    if (!isFinite(width) || !isFinite(height) || width < 160 || width > 1200 || height < 90 || height > 800) return;
+    widgetPreview.width = width;
+    widgetPreview.height = height;
+    widgetPreview.style.maxWidth = width + "px";
+    widgetPreview.style.aspectRatio = width + " / " + height;
+  }
+  function sizeImage(width, height) {
+    if (!isFinite(width) || !isFinite(height) || width < 160 || width > 1200 || height < 90 || height > 800) return;
+    imagePreview.width = width;
+    imagePreview.height = height;
+    imagePreview.style.width = width + "px";
+    imagePreview.style.height = height + "px";
+  }
+  function update() {
+    var query = previewQuery();
+    updateOverrideExample(query);
+    var preview = activeMode === "widget" ? widgetPreview : imagePreview;
+    var nextURL = previewURL(preview.dataset.previewBase, query);
+    if (loadedURLs[activeMode] !== nextURL) {
+      loadedURLs[activeMode] = nextURL;
+      preview.src = nextURL;
+    }
+    var width = Number(form.elements.w.value);
+    var height = Number(form.elements.h.value);
+    if (activeMode === "widget") sizeWidget(width, height);
+    else sizeImage(width, height);
+  }
+  function restoreDefaults() {
+    ["w", "h", "title", "pv_label", "uv_label", "fs", "metric"].forEach(function (key) {
+      if (defaultPreset[key] !== undefined && form.elements[key]) form.elements[key].value = defaultPreset[key];
+    });
+    ["land", "border", "text", "marker"].forEach(function (key) {
+      if (defaultPreset[key] !== undefined && form.elements[key]) form.elements[key].value = "#" + defaultPreset[key];
+    });
+    if (form.elements.bg_color) form.elements.bg_color.value = "#" + (defaultPreset.bg === "transparent" ? "f2f3f3" : (defaultPreset.bg || "f2f3f3"));
+    if (form.elements.bg_transparent) form.elements.bg_transparent.checked = defaultPreset.bg === "transparent";
+    ["title", "pv", "uv"].forEach(function (key) {
+      if (form.elements["show_" + key]) form.elements["show_" + key].checked = Boolean(defaultPreset.show && defaultPreset.show[key]);
+    });
+    update();
+  }
+  function selectMode(mode) {
+    activeMode = mode;
+    previewSurface.classList.toggle("is-widget", mode === "widget");
+    previewSurface.classList.toggle("is-image", mode === "image");
+    widgetPreview.hidden = mode !== "widget";
+    imagePreview.hidden = mode !== "image";
+    modeButtons.forEach(function (button) {
+      var selected = button.dataset.previewMode === mode;
+      button.setAttribute("aria-selected", selected ? "true" : "false");
+      button.tabIndex = selected ? 0 : -1;
+    });
+    update();
+  }
+  form.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(update, 90); });
+  form.addEventListener("change", update);
+  modeButtons.forEach(function (button) {
+    button.addEventListener("click", function () { selectMode(button.dataset.previewMode); });
+    button.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      var index = modeButtons.indexOf(button);
+      var next = event.key === "ArrowRight" ? (index + 1) % modeButtons.length : (index + modeButtons.length - 1) % modeButtons.length;
+      selectMode(modeButtons[next].dataset.previewMode);
+      modeButtons[next].focus();
+    });
+  });
+  var onPreviewResizeMessage = function (event) {
+    var data = event.data;
+    if (event.source !== widgetPreview.contentWindow || !data || data.type !== "visitortrace:resize") return;
+    sizeWidget(Number(data.width), Number(data.height));
+  };
+  window.addEventListener("message", onPreviewResizeMessage);
+  document.addEventListener("vt:before-swap", function () { window.removeEventListener("message", onPreviewResizeMessage); }, { once: true });
+  updateOverrideExample(previewQuery());
+  sizeWidget(Number(form.elements.w.value), Number(form.elements.h.value));
+  sizeImage(Number(form.elements.w.value), Number(form.elements.h.value));
+  function chromeHeight() {
+    var fontSize = Number(form.elements.fs.value) || 12;
+    var titleHeight = form.elements.show_title.checked ? fontSize + 10 : 0;
+    var footerHeight = (form.elements.show_pv.checked || form.elements.show_uv.checked) ? fontSize + 12 : 0;
+    return titleHeight + footerHeight;
+  }
+  function autoDimension(dimension) {
+    var chrome = chromeHeight();
+    var mapAspect = Number(form.dataset.mapAspect) || 2.4;
+    if (dimension === "width") {
+      var mapHeight = Number(form.elements.h.value) - chrome;
+      if (mapHeight > 0) form.elements.w.value = Math.round(mapHeight * mapAspect);
+    } else {
+      var mapWidth = Number(form.elements.w.value);
+      if (mapWidth > 0) form.elements.h.value = Math.round(mapWidth / mapAspect + chrome);
+    }
+    update();
+  }
+  form.querySelectorAll("[data-auto-dimension]").forEach(function (button) {
+    button.addEventListener("click", function () { autoDimension(button.dataset.autoDimension); });
+  });
+  if (resetButton) resetButton.addEventListener("click", restoreDefaults);
+}());
+</script>
+<script>
+(function () {
+  var panel = document.querySelector("[data-record-geoip-progress]");
+  if (!panel || !window.fetch) return;
+  var stage = panel.querySelector("[data-progress-stage]");
+  var bar = panel.querySelector("[data-progress-bar]");
+  var count = panel.querySelector("[data-progress-count]");
+  var timer;
+  function stop() { if (timer) window.clearInterval(timer); timer = null; }
+  function poll() {
+    window.fetch(panel.dataset.statusUrl, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
+      .then(function (response) {
+        if (response.redirected && response.url.indexOf("/admin/login") !== -1) { window.location.href = response.url; throw new Error("sign in required"); }
+        if (!response.ok || !(response.headers.get("Content-Type") || "").includes("application/json")) throw new Error("status unavailable");
+        return response.json();
+      })
+      .then(function (task) {
+        if (!panel.isConnected) { stop(); return; }
+        if (task.state === "success") { stop(); window.location.replace(task.redirect); return; }
+        if (task.state === "failed" || task.state === "idle") {
+          stop();
+          panel.classList.add("failed");
+          stage.textContent = task.state === "failed" ? panel.dataset.failed + task.error : panel.dataset.interrupted;
+          bar.hidden = true;
+          count.textContent = "";
+          var retryButton = document.querySelector("[data-record-geoip-form] button");
+          if (retryButton) { retryButton.disabled = false; retryButton.removeAttribute("aria-busy"); }
+          return;
+        }
+        var progress = task.progress || {};
+        stage.textContent = panel.dataset[progress.stage] || panel.dataset.preparing;
+        if (progress.total > 0) {
+          bar.max = progress.total;
+          bar.value = Math.min(progress.done || 0, progress.total);
+          count.textContent = (progress.done || 0) + " / " + progress.total;
+        } else {
+          bar.removeAttribute("value");
+          count.textContent = "";
+        }
+      }).catch(function () { /* Retry while the service is reachable again. */ });
+  }
+  poll();
+  timer = window.setInterval(poll, 1500);
+  document.addEventListener("vt:before-swap", stop, { once: true });
+}());
+</script>
+<script>
+(function () {
+  var copyLabel = "{{t "copy"}}";
+  var copiedLabel = "{{t "copied"}}";
+  function fallbackCopy(value) {
+    var textarea = document.createElement("textarea");
+    textarea.value = value;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    var copied = false;
+    try { copied = document.execCommand("copy"); } catch (_) {}
+    document.body.removeChild(textarea);
+    return copied;
+  }
+  document.querySelectorAll(".copy-button").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var target = document.getElementById(button.dataset.copyTarget);
+      if (!target) return;
+      var value = target.textContent.trim();
+      var done = function () {
+        button.title = copiedLabel;
+        button.setAttribute("aria-label", copiedLabel);
+        button.classList.add("copied");
+        window.setTimeout(function () {
+          button.title = copyLabel;
+          button.setAttribute("aria-label", copyLabel);
+          button.classList.remove("copied");
+        }, 1400);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(value).then(done).catch(function () { if (fallbackCopy(value)) done(); });
+      } else if (fallbackCopy(value)) {
+        done();
+      }
+    });
+  });
+}());
+</script>
+{{end}}

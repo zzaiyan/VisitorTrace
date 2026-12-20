@@ -128,21 +128,25 @@ func (s *Store) CreateSite(ctx context.Context, params CreateSiteParams) (Site, 
 	}, nil
 }
 
+const selectSites = `SELECT id, name, timezone, allowed_origins, accept_pageviews, publish_public,
+		       dedup_window_days, retention_days, retention_unlimited, first_pageview_at, hmac_key, map_preset, public_language, created_at, updated_at
+		FROM sites`
+
 func (s *Store) GetSite(ctx context.Context, id string) (Site, error) {
+	return scanSite(s.DB.QueryRowContext(ctx, selectSites+" WHERE id = ?", id))
+}
+
+func scanSite(row rowScanner) (Site, error) {
 	var result Site
 	var originsJSON string
 	var accept, publish, dedup, retention, retentionUnlimited int
 	var firstPageview sql.NullString
 	var created, updated string
 	var key []byte
-	err := s.DB.QueryRowContext(ctx, `
-		SELECT id, name, timezone, allowed_origins, accept_pageviews, publish_public,
-		       dedup_window_days, retention_days, retention_unlimited, first_pageview_at, hmac_key, map_preset, public_language, created_at, updated_at
-		FROM sites WHERE id = ?
-	`, id).Scan(&result.ID, &result.Name, &result.Timezone, &originsJSON, &accept, &publish, &dedup, &retention, &retentionUnlimited, &firstPageview, &key, &result.MapPresetJSON, &result.PublicLanguage, &created, &updated)
+	err := row.Scan(&result.ID, &result.Name, &result.Timezone, &originsJSON, &accept, &publish, &dedup, &retention, &retentionUnlimited, &firstPageview, &key, &result.MapPresetJSON, &result.PublicLanguage, &created, &updated)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return Site{}, fmt.Errorf("Site %q not found", id)
+			return Site{}, fmt.Errorf("Site not found: %w", err)
 		}
 		return Site{}, fmt.Errorf("read Site: %w", err)
 	}
@@ -364,18 +368,14 @@ func boolInt(value bool) int {
 }
 
 func (s *Store) ListSites(ctx context.Context) ([]Site, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM sites ORDER BY created_at, id`)
+	rows, err := s.DB.QueryContext(ctx, selectSites+" ORDER BY created_at, id")
 	if err != nil {
 		return nil, fmt.Errorf("list Sites: %w", err)
 	}
 	defer rows.Close()
 	var result []Site
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan Site: %w", err)
-		}
-		item, err := s.GetSite(ctx, id)
+		item, err := scanSite(rows)
 		if err != nil {
 			return nil, err
 		}

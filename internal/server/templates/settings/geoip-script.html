@@ -1,0 +1,408 @@
+{{define "settings-geoip-script"}}
+<script>
+(function () {
+  var CRED = {
+    dbip: null, ip2region: null,
+    ip2location: [["ip2location_token", "Token"]],
+    maxmind: [["maxmind_account_id", "Account ID"], ["maxmind_license_key", "License Key"]],
+    tencent: [["online_tencent_key", "Key"], ["online_tencent_sk", "SK"]],
+    amap: [["online_amap_key", "Key"], ["online_amap_sk", "SK"]],
+    ipinfo: [["online_ipinfo_key", "Token"]],
+    bigdatacloud: [["online_bigdatacloud_key", "Key"]]
+  };
+  var root = document.querySelector("[data-geoip-config]");
+  if (!root) return;
+  var form = root.closest("form");
+  var grid = document.querySelector("[data-geoip-grid]");
+  var sections = root.querySelectorAll("[data-preset]");
+  var backupList = root.querySelector("[data-backup-list]");
+  var addBackupButton = root.querySelector("[data-add-backup]");
+  var BACKENDS = [
+    ["amap", "{{t "geoip_provider_amap"}}"], ["dbip", "DB-IP City Lite"],
+    ["maxmind", "MaxMind GeoLite2"], ["bigdatacloud", "BigDataCloud"],
+    ["ip2region", "ip2region"], ["ip2location", "IP2Location LITE"],
+    ["tencent", "{{t "geoip_provider_tencent"}}"], ["ipinfo", "IPinfo"]
+  ];
+  var enteredCredentials = new Map();
+  var enteredSources = new Map();
+  var ONLINE = new Set(["tencent", "amap", "ipinfo", "bigdatacloud"]);
+  var LABELS = Object.fromEntries(BACKENDS.map(function (entry) { return [entry[0], entry[1]]; }));
+  var ROLE = {
+    basic: "{{t "geoip_primary_role"}}", domestic_a: "{{t "geoip_domestic_a_role"}}",
+    domestic_b: "{{t "geoip_domestic_b_role"}}", foreign_a: "{{t "geoip_foreign_a_role"}}",
+    foreign_b: "{{t "geoip_foreign_b_role"}}", backup: "{{t "geoip_backup_role"}}"
+  };
+  var COPY = {
+    edit: "{{t "geoip_edit_backend"}}", pending: "{{t "geoip_pending_add"}}",
+    remove: "{{t "geoip_pending_remove"}}", shared: "{{t "geoip_shared_credentials"}}",
+    none: "{{t "geoip_no_credentials"}}", credentials: "{{t "provider_credentials"}}",
+    saved: "{{t "saved_credential"}}", source: "{{t "download_source"}}",
+    official: "{{t "official_source"}}", custom: "{{t "custom_mirror"}}",
+    url: "{{t "custom_download_url"}}", checksum: "{{t "checksum_url"}}",
+    invalidURL: "{{t "geoip_source_url_invalid"}}",
+    offline: "{{t "geoip_local"}}", online: "{{t "geoip_online"}}"
+  };
+  var SAVED = {
+    ip2location: {{if .IP2LocationConfigured}}true{{else}}false{{end}},
+    maxmind: {{if .MaxMindConfigured}}true{{else}}false{{end}},
+    tencent: {{if index .OnlineServiceKeys "tencent"}}true{{else}}false{{end}},
+    amap: {{if index .OnlineServiceKeys "amap"}}true{{else}}false{{end}},
+    ipinfo: {{if index .OnlineServiceKeys "ipinfo"}}true{{else}}false{{end}},
+    bigdatacloud: {{if index .OnlineServiceKeys "bigdatacloud"}}true{{else}}false{{end}}
+  };
+  var OFFICIAL = {
+    dbip: "{{.DBIPOfficialURL}}", ip2location: "{{.IP2LocationOfficialURL}}",
+    maxmind: "{{.MaxMindOfficialURL}}", ip2region: "{{.IP2RegionOfficialURL}}"
+  };
+  function backupRows() { return Array.from(backupList.querySelectorAll("[data-backup-row]")); }
+  function primaryNames() {
+    return new Set(Array.from(root.querySelectorAll('[data-preset="precise"] select.backend-select'))
+      .filter(function (select) { return select.name !== "geoip_backups" && select.value; })
+      .map(function (select) { return select.value; }));
+  }
+  function availableBackends(except) {
+    var used = primaryNames();
+    backupRows().forEach(function (row) {
+      var select = row.querySelector("select");
+      if (select !== except) used.add(select.value);
+    });
+    return BACKENDS.filter(function (entry) { return !used.has(entry[0]); });
+  }
+  function refreshBackupChoices() {
+    var primary = primaryNames();
+    var seen = new Set();
+    backupRows().forEach(function (row) {
+      var selected = row.querySelector("select").value;
+      if (primary.has(selected) || seen.has(selected)) row.remove();
+      else seen.add(selected);
+    });
+    backupRows().forEach(function (row) {
+      var select = row.querySelector("select");
+      var selected = select.value;
+      select.replaceChildren();
+      availableBackends(select).forEach(function (entry) {
+        var option = document.createElement("option");
+        option.value = entry[0];
+        option.textContent = entry[1];
+        select.appendChild(option);
+      });
+      select.value = selected;
+    });
+    var rows = backupRows();
+    rows.forEach(function (row) { row.querySelector("button").disabled = rows.length <= 1; });
+    addBackupButton.disabled = availableBackends(null).length === 0;
+  }
+  function addBackup(name) {
+    var choices = availableBackends(null);
+    if (!choices.length || (name && !choices.some(function (entry) { return entry[0] === name; }))) return;
+    var row = document.createElement("div");
+    row.className = "backup-item";
+    row.dataset.backupRow = "";
+    var label = document.createElement("label");
+    label.className = "field";
+    var caption = document.createElement("span");
+    caption.textContent = "{{t "geoip_backup_field"}}";
+    var select = document.createElement("select");
+    select.name = "geoip_backups";
+    select.className = "backend-select";
+    choices.forEach(function (entry) {
+      var option = document.createElement("option");
+      option.value = entry[0];
+      option.textContent = entry[1];
+      select.appendChild(option);
+    });
+    select.value = name || choices[0][0];
+    select.addEventListener("change", syncPreset);
+    label.append(caption, select);
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button ghost";
+    remove.textContent = "{{t "geoip_remove_backup"}}";
+    remove.addEventListener("click", function () { row.remove(); syncPreset(); });
+    row.append(label, remove);
+    backupList.appendChild(row);
+    refreshBackupChoices();
+  }
+  var savedBackups = Array.from(backupList.querySelectorAll("[data-initial-backup]"))
+    .map(function (input) { return input.value; });
+  backupList.replaceChildren();
+  savedBackups.forEach(addBackup);
+  addBackupButton.addEventListener("click", function () { addBackup(""); syncPreset(); });
+  function desiredDatasets() {
+    var preset = root.querySelector('input[name="geoip_preset"]:checked').value;
+    var wanted = [];
+    function value(name) {
+      var select = root.querySelector('[data-preset="' + preset + '"] select[name="' + name + '"]');
+      return select ? select.value : "";
+    }
+    function add(role, id, provider) {
+      if (!provider) return;
+      var online = ONLINE.has(provider);
+      if (online) id = "online_" + provider;
+      var existing = wanted.find(function (item) { return item.id === id && item.provider === provider; });
+      if (existing) { existing.roles.push(ROLE[role]); return; }
+      wanted.push({id: id, provider: provider, online: online, roles: [ROLE[role]]});
+    }
+    if (preset === "basic") {
+      add("basic", "primary", value("geoip_basic_provider"));
+    } else {
+      add("domestic_a", "primary", value("geoip_domestic_offline"));
+      if (preset === "precise") add("domestic_b", "domestic_b", value("geoip_domestic_online"));
+      add("foreign_a", "foreign", value("geoip_foreign_offline"));
+      if (preset === "precise") {
+        add("foreign_b", "foreign_b", value("geoip_foreign_online"));
+        backupRows().forEach(function (row) {
+          var provider = row.querySelector("select").value;
+          add("backup", "backup_" + provider, provider);
+        });
+      }
+    }
+    return wanted;
+  }
+  function sourceKey(card) { return card.dataset.geoipDataset + "|" + card.dataset.provider; }
+  function captureEditors() {
+    grid.querySelectorAll("[data-geoip-dataset]").forEach(function (card) {
+      card.querySelectorAll('input[type="password"][form]').forEach(function (input) {
+        enteredCredentials.set(input.name, input.value);
+      });
+      var source = card.querySelector("[data-source-select]");
+      if (source) enteredSources.set(sourceKey(card), {
+        mode: source.value,
+        url: card.querySelector("[data-source-url]").value,
+        checksum: card.querySelector("[data-checksum-url]").value
+      });
+    });
+  }
+  function editorField(name, caption, type, value) {
+    var label = document.createElement("label");
+    label.className = "field";
+    var span = document.createElement("span");
+    span.textContent = caption;
+    var input = document.createElement("input");
+    input.type = type;
+    input.name = name;
+    input.setAttribute("form", form.id);
+    input.value = value || "";
+    input.maxLength = type === "password" ? 512 : 4096;
+    label.append(span, input);
+    return [label, input];
+  }
+  function updateEditorRequirements(card) {
+    var provider = card.dataset.provider;
+    var source = card.querySelector("[data-source-select]");
+    var automatic = form.querySelector('select[name="geoip_update"]').value === "automatic";
+    var official = source && source.value === "official";
+    card.querySelectorAll('input[type="password"][form]').forEach(function (input) {
+      input.required = !SAVED[provider] && (card.dataset.online === "true" ? input.name.endsWith("_key") : automatic && official);
+    });
+    var customURL = card.querySelector("[data-source-url]");
+    if (customURL) {
+      customURL.required = source.value === "custom";
+      customURL.disabled = source.value !== "custom";
+    }
+  }
+  function validateSourceURL(input) {
+    if (!input.value || input.disabled) { input.setCustomValidity(""); return; }
+    try {
+      var parsed = new URL(input.value);
+      var local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+      input.setCustomValidity((parsed.protocol === "https:" || (parsed.protocol === "http:" && local)) && !parsed.username && !parsed.password ? "" : COPY.invalidURL);
+    } catch (_) {
+      input.setCustomValidity(COPY.invalidURL);
+    }
+  }
+  function renderEditor(card, credentialOwner) {
+    var panel = card.querySelector("[data-editor-fields]");
+    panel.replaceChildren();
+    var provider = card.dataset.provider;
+    var fields = CRED[provider];
+    if (fields && credentialOwner) {
+      var credentials = document.createElement("div");
+      credentials.className = "geoip-editor-fields";
+      var heading = document.createElement("strong");
+      heading.textContent = COPY.credentials;
+      credentials.appendChild(heading);
+      fields.forEach(function (field) {
+        var pair = editorField(field[0], field[1], "password", enteredCredentials.get(field[0]));
+        pair[1].placeholder = SAVED[provider] ? COPY.saved : field[1];
+        pair[1].autocomplete = "new-password";
+        pair[1].addEventListener("input", function () { enteredCredentials.set(field[0], pair[1].value); });
+        credentials.appendChild(pair[0]);
+      });
+      panel.appendChild(credentials);
+    } else {
+      var note = document.createElement("small");
+      note.textContent = fields ? COPY.shared : COPY.none;
+      panel.appendChild(note);
+    }
+    if (card.dataset.online === "true") { updateEditorRequirements(card); return; }
+    var state = enteredSources.get(sourceKey(card)) || {
+      mode: card.dataset.sourceMode || "official",
+      url: card.dataset.sourceMode === "custom" ? card.dataset.updateUrl : "",
+      checksum: card.dataset.checksumUrl || ""
+    };
+    var sourceLabel = document.createElement("label");
+    sourceLabel.className = "field";
+    var caption = document.createElement("span");
+    caption.textContent = COPY.source;
+    var select = document.createElement("select");
+    select.name = "geoip_source_" + card.dataset.geoipDataset;
+    select.setAttribute("form", form.id);
+    select.dataset.sourceSelect = "";
+    [["official", COPY.official], ["custom", COPY.custom]].forEach(function (entry) {
+      var option = document.createElement("option");
+      option.value = entry[0]; option.textContent = entry[1]; select.appendChild(option);
+    });
+    select.value = state.mode;
+    sourceLabel.append(caption, select);
+    panel.appendChild(sourceLabel);
+    var custom = editorField("geoip_update_url_" + card.dataset.geoipDataset, COPY.url, "url", state.url);
+    custom[1].dataset.sourceUrl = "";
+    custom[0].hidden = select.value !== "custom";
+    panel.appendChild(custom[0]);
+    var checksum = editorField("geoip_checksum_url_" + card.dataset.geoipDataset, COPY.checksum, "url", state.checksum);
+    checksum[1].dataset.checksumUrl = "";
+    panel.appendChild(checksum[0]);
+    [custom[1], checksum[1]].forEach(function (input) {
+      input.addEventListener("input", function () { validateSourceURL(input); });
+      validateSourceURL(input);
+    });
+    var official = document.createElement("small");
+    official.className = "geoip-official-url";
+    official.textContent = COPY.official + ": " + card.dataset.officialUrl;
+    panel.appendChild(official);
+    select.addEventListener("change", function () {
+      custom[0].hidden = select.value !== "custom";
+      updateEditorRequirements(card);
+      validateSourceURL(custom[1]);
+      captureEditors();
+    });
+    updateEditorRequirements(card);
+  }
+  function createDraft(item) {
+    var card = document.createElement("article");
+    card.className = "geoip-dataset geoip-dataset-draft";
+    card.dataset.geoipDataset = item.id;
+    card.dataset.provider = item.provider;
+    card.dataset.online = String(item.online);
+    card.dataset.geoipDraft = "";
+    card.dataset.sourceMode = "official";
+    card.dataset.updateUrl = OFFICIAL[item.provider] || "";
+    card.dataset.officialUrl = OFFICIAL[item.provider] || "";
+    card.dataset.checksumUrl = "";
+    var head = document.createElement("header");
+    head.className = "geoip-dataset-head";
+    var title = document.createElement("div");
+    var role = document.createElement("p"); role.className = "eyebrow"; role.textContent = item.roles.join(" · ");
+    var name = document.createElement("h3"); name.textContent = LABELS[item.provider] || item.provider;
+    var kind = document.createElement("small"); kind.textContent = item.online ? COPY.online : COPY.offline;
+    title.append(role, name, kind);
+    var badge = document.createElement("span"); badge.className = "status paused"; badge.textContent = COPY.pending;
+    head.append(title, badge);
+    var details = document.createElement("details"); details.className = "geoip-dataset-editor"; details.dataset.backendConfig = ""; details.open = true;
+    var summary = document.createElement("summary"); summary.textContent = COPY.edit;
+    var fields = document.createElement("div"); fields.dataset.editorFields = "";
+    details.append(summary, fields);
+    card.append(head, details);
+    grid.appendChild(card);
+    return card;
+  }
+  function syncCards() {
+    captureEditors();
+    var wanted = desiredDatasets();
+    grid.querySelectorAll("[data-geoip-draft]").forEach(function (card) {
+      if (!wanted.some(function (item) { return item.id === card.dataset.geoipDataset && item.provider === card.dataset.provider; })) card.remove();
+    });
+    grid.querySelectorAll("[data-geoip-dataset]:not([data-geoip-draft])").forEach(function (card) {
+      var selected = wanted.some(function (item) { return item.id === card.dataset.geoipDataset && item.provider === card.dataset.provider; });
+      card.classList.toggle("geoip-dataset-removing", !selected);
+      card.querySelector("[data-backend-config]").hidden = !selected;
+      if (!selected) card.querySelector("[data-editor-fields]").replaceChildren();
+      var badge = card.querySelector("[data-pending-badge]");
+      if (!selected && !badge) {
+        badge = document.createElement("span"); badge.className = "status paused"; badge.dataset.pendingBadge = "";
+        card.querySelector(".geoip-dataset-head").appendChild(badge);
+      }
+      if (badge) { badge.textContent = COPY.remove; badge.hidden = selected; }
+    });
+    var credentialOwners = new Set();
+    wanted.forEach(function (item) {
+      var card = Array.from(grid.querySelectorAll("[data-geoip-dataset]")).find(function (candidate) {
+        return candidate.dataset.geoipDataset === item.id && candidate.dataset.provider === item.provider;
+      }) || createDraft(item);
+      card.querySelector(".eyebrow").textContent = item.roles.join(" · ");
+      var owner = !credentialOwners.has(item.provider);
+      credentialOwners.add(item.provider);
+      renderEditor(card, owner);
+    });
+  }
+  function syncPrimaries(preset) {
+    var selected = new Set();
+    root.querySelectorAll('[data-preset="' + preset + '"] select.backend-select').forEach(function (select) {
+      var current = select.value;
+      Array.from(select.options).forEach(function (option) { option.disabled = selected.has(option.value); });
+      if (selected.has(current)) {
+        var next = Array.from(select.options).find(function (option) { return !option.disabled; });
+        if (next) select.value = next.value;
+      }
+      selected.add(select.value);
+    });
+  }
+  function syncPreset() {
+    var checked = root.querySelector('input[name="geoip_preset"]:checked');
+    var preset = checked ? checked.value : "basic";
+    sections.forEach(function (section) {
+      var active = section.dataset.preset === preset;
+      section.hidden = !active;
+      section.querySelectorAll("select, input").forEach(function (control) { control.disabled = !active; });
+    });
+    var basic = root.querySelector('select[name="geoip_basic_provider"]');
+    var primary = root.querySelector('[data-preset="' + preset + '"] select[name="geoip_domestic_offline"]');
+    var provider = preset === "basic" ? basic.value : (primary ? primary.value : "dbip");
+    if (ONLINE.has(provider)) provider = "dbip";
+    form.querySelector("[data-selected-provider]").value = provider;
+    if (preset !== "basic") syncPrimaries(preset);
+    refreshBackupChoices();
+    if (preset === "precise" && backupRows().length === 0) {
+      addBackup(availableBackends(null).some(function (entry) { return entry[0] === "amap"; }) ? "amap" : "");
+    }
+    syncCards();
+    if (initialSignature !== null) updateDirty();
+  }
+  var initialSignature = null;
+  var unsavedNotice = document.querySelector("[data-unsaved-geoip]");
+  function configurationSignature() {
+    var params = new URLSearchParams();
+    new FormData(form).forEach(function (value, name) {
+      if (name !== "csrf" && name !== "password" && typeof value === "string") params.append(name, value);
+    });
+    return params.toString();
+  }
+  function updateDirty() {
+    var dirty = configurationSignature() !== initialSignature;
+    unsavedNotice.hidden = !dirty;
+    grid.querySelectorAll(".geoip-dataset-actions button").forEach(function (button) {
+      if (!button.dataset.initialDisabled) button.dataset.initialDisabled = button.disabled ? "1" : "0";
+      button.disabled = dirty || button.dataset.initialDisabled === "1";
+    });
+  }
+  root.querySelectorAll('input[name="geoip_preset"]').forEach(function (r) {
+    r.addEventListener("change", syncPreset);
+  });
+  root.querySelectorAll(".backend-select").forEach(function (s) {
+    s.addEventListener("change", syncPreset);
+  });
+  form.addEventListener("input", updateDirty);
+  form.addEventListener("change", updateDirty);
+  form.querySelector('select[name="geoip_update"]').addEventListener("change", syncCards);
+  grid.addEventListener("input", updateDirty);
+  grid.addEventListener("change", updateDirty);
+  grid.addEventListener("invalid", function (event) {
+    var details = event.target.closest("[data-backend-config]");
+    if (details) details.open = true;
+  }, true);
+  syncPreset();
+  initialSignature = configurationSignature();
+})();
+</script>
+{{end}}

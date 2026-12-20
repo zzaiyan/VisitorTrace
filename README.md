@@ -1,64 +1,88 @@
+<div align="center">
+
+<img src="./docs/images/banner.png" width="100%" alt="VisitorTrace — self-hosted visitor maps and analytics">
+
 # VisitorTrace
 
+**A visitor map for your homepage, blog, or small website.**
+
 [![CI](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml)
-[![Go](https://img.shields.io/badge/Go-1.25%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![Release](https://img.shields.io/github/v/release/zzaiyan/VisitorTrace?display_name=tag&sort=semver)](https://github.com/zzaiyan/VisitorTrace/releases)
-[![License](https://img.shields.io/github/license/zzaiyan/VisitorTrace)](./LICENSE)
+[![Release](https://img.shields.io/github/v/release/zzaiyan/VisitorTrace?display_name=tag&sort=semver&color=5146d8)](https://github.com/zzaiyan/VisitorTrace/releases)
+[![Go](https://img.shields.io/badge/Go-1.25%2B-087f73?logo=go&logoColor=white)](./go.mod)
+[![License](https://img.shields.io/badge/license-GPL--3.0-42516e)](./LICENSE)
 
-A tiny self-hosted visitor map and Pageview tracker for personal homepages, blogs, and other small websites.
+**English** · [简体中文](./README.zh-CN.md) · [Quick start](#quick-start) · [Embed](#embed) · [Deployment](./docs/deployment.md) · [User guide](./docs/user-guide.md)
 
-[Chinese README](./README.zh-CN.md) · [User Guide](./docs/user-guide.md) · [Deployment Guide](./docs/deployment.md) · [Development Guide](./docs/development.md) · [Update History](./docs/update.md) · [Third-Party Notices](./THIRD_PARTY_NOTICES.md)
+</div>
 
-## Features
+Add an interactive map to your footer or keep your traffic reports private. VisitorTrace runs on your server. You choose the geolocation providers, how long to keep individual records, and which sites share their statistics.
 
-- Site-isolated Pageview ingestion
-- Hostname-separated statistics for multi-domain Sites
-- SQLite Pageview Records and durable aggregates
-- Three GeoIP presets with configurable local databases (DB-IP, MaxMind, IP2Location, ip2region) and online services (Tencent LBS, Amap, IPinfo, BigDataCloud), individual source status cards, and per-source maintenance
-- SVG visitor maps with provider-specific attribution
-- Interactive visitor maps on Site management and date-linked Public/Admin Analytics
-- Simplified Chinese, Japanese, and English interfaces with a per-Site public default
-- A password-protected Admin Console
-- Filterable, cursor-paginated, CSV-exportable Pageview Records
-- Backup, cleanup, GeoIP, and resource health overview
-- Online and local-file self-update with Ed25519 verification, automatic backup, and rollback
-- Live Interactive Widget/Image fallback previews and extensible map controls
-- Integrated interactive iframe/Image Widgets plus independent Tracker and Interactive Map loaders
+<p align="center">
+  <img src="./docs/images/analytics-en.png" width="100%" alt="Public analytics showing visitor locations and a pageview trend for the same date range">
+  <br><sub>Public analytics with simulated traffic. Screenshots show the source tree and may differ from the latest release.</sub>
+</p>
 
-## Quick Preview
+## What you can do
+
+- **Explore visits over time.** Select a date range to update the map, trends, and rankings together. The console shows how many visits have a known country, city, or map position.
+- **Choose how IPs are located.** Run entirely from local databases or combine them with online services. Configure separate providers for traffic inside and outside China.
+- **Manage several sites.** Give each site its own allowed origins, time zone, visitor counting window, and publication settings.
+- **Run one service.** A Go binary embeds the UI and world map. SQLite stores records and aggregates. Backups, restores, and signed updates are built in. Production needs neither Node.js nor a separate database server.
+
+[Tour the console, records, and mobile layout](./docs/tour.md)
+
+## Quick start
+
+With Git, Go 1.25+ and a POSIX shell, launch a local demo with simulated visits.
 
 ```sh
+git clone https://github.com/zzaiyan/VisitorTrace.git
+cd VisitorTrace
 ./tools/preview-demo.sh
 ```
 
-The launcher creates a temporary database, seeds geographically distributed fake data, and starts the local service. The default Admin password is `VisitorTrace2026`; pressing `Ctrl-C` removes the temporary data.
+Open the [local console](http://127.0.0.1:8790/admin/login) with the demo password `VisitorTrace2026`. The terminal prints the public analytics and map URLs. Press `Ctrl+C` to stop the service and remove its temporary database.
 
-## Build
+> The demo includes simulated coordinates. You can explore the map even if the console reports missing GeoIP data or backups. Keep the demo bound to loopback.
 
-Go 1.25 or newer is required.
+**Ready to deploy?** Choose a Linux AMD64 or ARM64 binary from [GitHub Releases](https://github.com/zzaiyan/VisitorTrace/releases). The [deployment guide](./docs/deployment.md) covers checksums, initialization, systemd, and HTTPS. To build from source, run `make check` and `make build`.
 
-```sh
-make check
-make build
-./bin/visitortrace version
+## Embed
+
+Create a site in **Sites**. Enter a full allowed origin such as `https://blog.example.com`, confirm the time zone, then copy a snippet from the integration section.
+
+| Goal | Resource | Records views | Shows a map |
+| --- | --- | :---: | :---: |
+| Track a blog without changing its layout | `tracker.js` | Yes | No |
+| Count views and display an interactive map together | `widget.js` | Yes | Yes |
+| Add a map to a page that already tracks visits | `map.js` | No | Yes |
+| Embed an image where scripts cannot run | `widget.svg` | Conditional | Static |
+
+For example, track every page and show a map on your About page. Replace the host and `SITE_ID` with values from the console.
+
+```html
+<!-- Shared site layout -->
+<script async src="https://stats.example.com/embed/tracker.js?site_id=SITE_ID"></script>
+
+<!-- About page only -->
+<script async src="https://stats.example.com/embed/map.js?site_id=SITE_ID"></script>
 ```
 
-Published versions provide `visitortrace-<version>-linux-amd64` and `visitortrace-<version>-linux-arm64` executables, checksums, the license, and corresponding source archives on [GitHub Releases](https://github.com/zzaiyan/VisitorTrace/releases). Each executable also reports its embedded version, commit, build time, and database schema through `visitortrace version`.
+For the combined widget, load `widget.js` on its own. Image tracking depends on a valid Referer and may be affected by caches or image proxies. Using a router? See [client-side navigation](./docs/user-guide.md#client-side-navigation).
 
-## Basic Startup
+## Data and visibility
 
-```sh
-./bin/visitortrace init \
-  --data-dir "$HOME/.local/share/visitortrace" \
-  --config "$HOME/.config/visitortrace/config.json" \
-  --geoip /path/to/geoip.mmdb
+Public pages show aggregates. Administrators can see paths, raw IP addresses, visitor digests, and device information. The tracker tries to store a random per-site identifier in the browser. Online geolocation providers receive the IP addresses they resolve.
 
-./bin/visitortrace serve \
-  --config "$HOME/.config/visitortrace/config.json"
-```
+Keep individual records for 1–90 days or indefinitely. Expiring records preserves existing aggregates. Cumulative UV counts visitors separately for each site, hostname, and counting window. A returning visitor in a later window can count again.
 
-See the [User Guide](./docs/user-guide.md) for configuration, Site creation, website integration, and map parameters. Production setup with systemd and BT Panel's Nginx/SSL features is covered by the [Deployment Guide](./docs/deployment.md).
+## Documentation
 
-## License
+| Task | Start here |
+| --- | --- |
+| Explore the interface and interpret metrics | [Product tour](./docs/tour.md) · [User guide](./docs/user-guide.md) |
+| Configure a server, reverse proxy, and certificates | [Deployment guide](./docs/deployment.md) |
+| Build, test, or contribute | [Development guide](./docs/development.md) · [Contributing](./CONTRIBUTING.md) |
+| Check releases or report a problem | [Update history](./docs/update.md) · [Issues](https://github.com/zzaiyan/VisitorTrace/issues) |
 
-VisitorTrace is free software licensed under the [GNU General Public License, version 3](./LICENSE). Third-party components and data retain their respective licenses; see [Third-Party Notices](./THIRD_PARTY_NOTICES.md).
+VisitorTrace is licensed under the [GNU GPL v3](./LICENSE). See the [third-party notices](./THIRD_PARTY_NOTICES.md) for attribution and licenses for the basemap, place names, and dependencies.

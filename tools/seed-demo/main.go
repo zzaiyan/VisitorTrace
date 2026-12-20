@@ -35,6 +35,16 @@ var demoCities = []demoCity{
 	{country: "US", region: "CA", city: "San Francisco", lat: 37.7749, lon: -122.4194, os: "macOS", browser: "Firefox"},
 	{country: "CA", region: "ON", city: "Toronto", lat: 43.6532, lon: -79.3832, os: "Windows", browser: "Edge"},
 	{country: "AU", region: "NSW", city: "Sydney", lat: -33.8688, lon: 151.2093, os: "iOS", browser: "Safari Mobile"},
+	{"BR", "SP", "São Paulo", -23.55, -46.63, "Android", "Chrome"},
+	{"ZA", "WC", "Cape Town", -33.92, 18.42, "Linux", "Firefox"},
+	{"KE", "30", "Nairobi", -1.28, 36.82, "Android", "Chrome"},
+	{"IN", "KA", "Bengaluru", 12.97, 77.59, "Windows", "Chrome"},
+	{"MX", "CMX", "Mexico City", 19.43, -99.13, "iOS", "Safari"},
+	{"DE", "BE", "Berlin", 52.52, 13.41, "Linux", "Firefox"},
+	{"TR", "34", "Istanbul", 41.01, 28.98, "Windows", "Edge"},
+	{"ID", "JK", "Jakarta", -6.2, 106.85, "Android", "Chrome"},
+	{"CN", "SC", "Chengdu", 30.57, 104.07, "macOS", "Safari"},
+	{"US", "TX", "Austin", 30.27, -97.74, "macOS", "Chrome"},
 }
 
 func main() {
@@ -67,17 +77,31 @@ func main() {
 		}
 		id = sites[0].ID
 	}
-	if _, err := st.GetSite(ctx, id); err != nil {
+	site, err := st.GetSite(ctx, id)
+	if err != nil {
 		fail(err)
 	}
-
-	now := time.Now().UTC()
+	zone, err := time.LoadLocation(site.Timezone)
+	if err != nil {
+		fail(err)
+	}
+	now := time.Now().In(zone)
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, zone)
+	// A stable mix of first visits and repeat views makes both series visible.
+	counts := []int{8, 12, 9, 14, 17, 13, 18, 21, 16, 12, 15, 18, 15, 22, 29, 24, 17, 21, 20, 25, 19, 18, 23, 25, 20, 27, 32, 24, 31, 28}
 	seeded := 0
-	for index, city := range demoCities {
-		repeats := 1 + index%4
-		for repeat := 0; repeat < repeats; repeat++ {
-			digest := sha256.Sum256([]byte(fmt.Sprintf("visitortrace-demo-%s-%d-%d", id, index, repeat)))
-			occurredAt := now.Add(-time.Duration((index*2+repeat)%28) * 24 * time.Hour).Add(-time.Duration(index*repeat+repeat) * time.Hour)
+	for day, views := range counts {
+		start := midnight.AddDate(0, 0, day-len(counts)+1)
+		end := start.AddDate(0, 0, 1)
+		if end.After(now) {
+			end = now
+		}
+		unique := views * (54 + day*11%25) / 100
+		for repeat := 0; repeat < views; repeat++ {
+			index := (day*7 + repeat%unique) % len(demoCities)
+			city := demoCities[index]
+			digest := sha256.Sum256([]byte(fmt.Sprintf("visitortrace-demo-%s-%d", id, index)))
+			occurredAt := start.Add(end.Sub(start) * time.Duration(repeat+1) / time.Duration(views+1))
 			observation := store.PageviewObservation{
 				SiteID:          id,
 				Hostname:        []string{"www.example.com", "blog.example.com"}[index%2],
@@ -89,7 +113,7 @@ func main() {
 				Latitude:        floatPointer(city.lat),
 				Longitude:       floatPointer(city.lon),
 				VisitorDigest:   digest[:],
-				OriginalIP:      demoIP(index, repeat),
+				OriginalIP:      demoIP(index),
 				OperatingSystem: city.os,
 				Browser:         city.browser,
 			}
@@ -107,8 +131,8 @@ func demoPath(cityIndex, repeat int) string {
 	return paths[(cityIndex+repeat)%len(paths)]
 }
 
-func demoIP(cityIndex, repeat int) string {
-	return fmt.Sprintf("192.0.2.%d", (cityIndex*4+repeat)%240+1)
+func demoIP(cityIndex int) string {
+	return fmt.Sprintf("192.0.2.%d", cityIndex+1)
 }
 
 func floatPointer(value float64) *float64 {

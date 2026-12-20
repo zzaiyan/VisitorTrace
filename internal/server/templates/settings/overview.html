@@ -1,0 +1,8 @@
+{{define "settings-overview"}}
+<section class="settings-overview" aria-label="{{t "settings_overview"}}">
+  <a class="settings-overview-card" href="{{appPath "/admin/settings/service"}}"><strong>{{template "icon-server"}}{{t "service_configuration"}}{{template "icon-arrow"}}</strong><span>{{t "settings_service_summary"}}</span></a>
+  <a class="settings-overview-card" href="{{appPath "/admin/settings/geoip"}}"><strong>{{template "icon-pin"}}{{t "geoip_operations"}}{{template "icon-arrow"}}</strong><span>{{t "settings_geoip_summary"}}</span></a>
+  <a class="settings-overview-card" href="{{appPath "/admin/settings/maintenance"}}"><strong>{{template "icon-tool"}}{{t "settings_maintenance"}}{{template "icon-arrow"}}</strong><span>{{t "settings_maintenance_summary"}}</span></a>
+  <a class="settings-overview-card" href="{{appPath "/admin/settings/security"}}"><strong>{{template "icon-shield"}}{{t "account_security"}}{{template "icon-arrow"}}</strong><span>{{t "account_security_help"}}</span></a>
+</section>
+{{end}}

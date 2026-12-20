@@ -9,6 +9,7 @@ import (
 )
 
 type PageviewFilters struct {
+ Search string
 	SiteID           string
 	OccurredFrom     *time.Time
 	OccurredTo       *time.Time
@@ -50,7 +51,7 @@ func (s *Store) PageviewRecords(ctx context.Context, filters PageviewFilters, cu
 		if direction == "newer" {
 			operator = ">"
 		}
-		query += fmt.Sprintf(` AND (julianday(p.occurred_at) %s julianday(?) OR (p.occurred_at = ? AND p.id %s ?))`, operator, operator)
+		query += fmt.Sprintf(` AND (julianday(p.occurred_at) %s julianday(?) OR (julianday(p.occurred_at) = julianday(?) AND p.id %s ?))`, operator, operator)
 		stamp := cursor.OccurredAt.UTC().Format(time.RFC3339Nano)
 		args = append(args, stamp, stamp, cursor.ID)
 	}
@@ -115,7 +116,11 @@ func pageviewRecordQuery(filters PageviewFilters) (string, []any) {
 		query += " AND " + condition
 		args = append(args, value)
 	}
-	if filters.SiteID != "" {
+	if filters.Search!="" {
+  query+=" AND (instr(lower(p.path),lower(?))>0 OR instr(lower(p.city),lower(?))>0 OR instr(lower(p.original_ip),lower(?))>0)"
+  args=append(args,filters.Search,filters.Search,filters.Search)
+ }
+ if filters.SiteID != "" {
 		add("p.site_id = ?", filters.SiteID)
 	}
 	if filters.OccurredFrom != nil {

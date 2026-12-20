@@ -1,0 +1,247 @@
+:root {
+  --ink: #161d36;
+  --muted: #5c6984;
+  --line: #e1e6f0;
+  --paper: #f5f7fc;
+  --panel: #fff;
+  --accent: #5146d8;
+  --accent-strong: #3932a5;
+  --tint: #eeedff;
+  --mint: #087f73;
+  --yellow: #c08b29;
+  --danger: #b33243;
+  --shadow: 0 2px 4px rgb(29 37 73 / 3%), 0 6px 18px rgb(29 37 73 / 2%);
+  --radius: 16px;
+  font:
+    15px/1.55 system-ui,
+    -apple-system,
+    "Segoe UI",
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--paper);
+  color: var(--ink);
+}
+a {
+  color: inherit;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+.muted,
+small {
+  color: var(--muted);
+}
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+.button[aria-busy="true"] {
+  pointer-events: none;
+  opacity: 0.65;
+}
+.button[aria-busy="true"]::after {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 8px;
+  vertical-align: -1px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: vt-spin 0.7s linear infinite;
+}
+@keyframes vt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.skip-content {
+  position: fixed;
+  z-index: 30;
+  top: -10rem;
+  left: 16px;
+  background: white;
+  padding: 12px;
+}
+.skip-content:focus {
+  top: 10px;
+}
+.icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vertical-align: -0.22em;
+}
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+  font-weight: 680;
+}
+h1 {
+  font-size: clamp(25px, 2.4vw, 34px);
+  letter-spacing: -0.032em;
+  margin-bottom: 5px;
+}
+h2 {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+h3 {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.subhead {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.panel-head,
+.page-header,
+.analytics-heading,
+.public-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.page-header,
+.analytics-heading {
+  margin-bottom: 24px;
+}
+.header-actions,
+.inline-actions,
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  min-height: 40px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.button.ghost:hover {
+  background: #f3f3ff;
+  color: var(--accent);
+  border-color: #cdcbfb;
+}
+.button.primary {
+  color: white;
+  border-color: transparent;
+  background: var(--accent);
+  box-shadow: 0 2px 4px #2822aa22;
+}
+.button.primary:hover {
+  background: var(--accent-strong);
+}
+.button.danger {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+.button.danger:hover {
+  background: var(--danger);
+  color: white;
+}
+.button.full {
+  width: 100%;
+}
+.notice {
+  margin: 0 0 22px;
+  padding: 12px 15px;
+  border-left: 3px solid;
+  background: white;
+  font-size: 13px;
+}
+.notice.success {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.notice.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.notice {
+  line-height: 1.65;
+  border-radius: 9px;
+}
+.notice.warning {
+  background: #fffaed;
+  border: 1px solid #fae5b8;
+  color: #88500e;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+:where(a, button, summary):focus-visible {
+  outline: 3px solid #948cff;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

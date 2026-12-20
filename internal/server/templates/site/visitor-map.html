@@ -1,0 +1,10 @@
+{{define "site-visitor-map"}}
+<section class="section-block" id="visitor-map">
+  <div class="section-heading"><div><p class="eyebrow">Geography</p><h2>{{t "visitor_map"}}</h2></div><span class="muted">{{t "all_history"}}</span></div>
+  <div class="analytics-map site-analytics-map">
+    <div class="interactive-map-shell"><div id="geo-chart" class="interactive-chart geo-chart" role="img" aria-label="{{.Site.Name}} {{t "visitor_map"}}"></div><div class="map-controls" data-map-controls data-reset-label="{{t "reset_map_view"}}" role="toolbar" aria-label="{{t "map_controls"}}"></div></div>
+    {{template "map-fallback" .MapPreviewURL}}
+    {{template "geoip-attributions" .}}
+  </div>
+</section>
+{{end}}

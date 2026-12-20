@@ -1,4 +1,5 @@
 import "./auth-dialog.js";
+import { installConsole } from "./console.js";
 
 // VisitorTrace application navigation.
 //
@@ -17,6 +18,7 @@ import "./auth-dialog.js";
   if (window.__vtNavInstalled) return;
   if (!window.fetch || !window.DOMParser || !window.AbortController || typeof window.CustomEvent !== "function") return;
   window.__vtNavInstalled = true;
+  installConsole();
 
   window.history.scrollRestoration = "manual";
 
@@ -98,6 +100,10 @@ import "./auth-dialog.js";
           window.location.href = finalURL.href;
           return;
         }
+        // Fetch drops fragments on redirects. Keep the edited section visible.
+        if (init.method === "POST" && !finalURL.hash && document.querySelector(".site-section-nav")) {
+          if (response.redirected && finalURL.pathname === location.pathname) finalURL.hash = location.hash;
+        }
         return response.text().then(function (html) {
           if (request.signal.aborted) return;
           var merged = options;
@@ -153,6 +159,9 @@ import "./auth-dialog.js";
     var previousActive = document.activeElement;
     var triggerHref = lastTriggerHref;
     lastTriggerHref = null;
+    // A login, language change or subpath switch also changes dialog metadata.
+    for (const key of Object.keys(body.dataset)) delete body.dataset[key];
+    Object.assign(body.dataset, incoming.body.dataset);
     body.className = incoming.body.className;
     body.replaceChildren();
     Array.prototype.forEach.call(incoming.body.childNodes, function (node) {
@@ -165,9 +174,10 @@ import "./auth-dialog.js";
     if (options.history === "push") window.history.pushState({ vtScroll: scroll }, "", historyURL);
     else window.history.replaceState({ vtScroll: scroll }, "", historyURL);
     currentURL = historyURL;
+    document.dispatchEvent(new CustomEvent("vt:after-swap"));
 
     var anchor = finalURL.hash ? document.getElementById(finalURL.hash.slice(1)) : null;
-    if (anchor) anchor.scrollIntoView();
+    if (anchor && !document.querySelector(".site-section-nav")) anchor.scrollIntoView();
     else window.scrollTo(0, scroll);
     restoreFocus(previousActive, triggerHref);
     surfaceNotices();
@@ -237,8 +247,11 @@ import "./auth-dialog.js";
     if (target) target.focus({ preventScroll: true });
   }
 
+  var currentAppURL = document.querySelector('script[src*="/assets/app.js"]')?.src;
   function rerunScripts(root) {
     Array.prototype.forEach.call(root.querySelectorAll("script"), function (existing) {
+      // The navigation bundle is installed once per document.
+      if (existing.src && existing.src === currentAppURL) return;
       var fresh = document.createElement("script");
       Array.prototype.forEach.call(existing.attributes, function (attribute) {
         fresh.setAttribute(attribute.name, attribute.value);
@@ -266,6 +279,16 @@ import "./auth-dialog.js";
     if (typeof event.target.closest !== "function") return;
     var anchor = event.target.closest("a[href]");
     if (!anchor || optedOut(anchor)) return;
+    if (anchor.closest(".site-section-nav")) {
+      event.preventDefault();
+      if (anchor.hash !== location.hash) {
+        flushScrollStamp();
+        window.history.pushState({ vtScroll: window.scrollY }, "", anchor.href);
+        currentURL = anchor.href;
+        document.dispatchEvent(new CustomEvent("vt:after-swap"));
+      }
+      return;
+    }
     if (anchor.target && anchor.target !== "_self") return;
     if (anchor.hasAttribute("download")) return;
     if (anchor.relList && anchor.relList.contains("external")) return;
@@ -399,4 +422,22 @@ import "./auth-dialog.js";
     document.documentElement.appendChild(dialog);
     return dialog;
   }
+
+  // Keep native controls usable across AJAX body swaps.
+  document.addEventListener("change", (event) => {
+    const field = event.target;
+    const form = field.form;
+    if (!form) return;
+    if (form.closest(".custom-range")) {
+      const { start, end } = form.elements;
+      end.min = start.value;
+      start.max = end.value;
+    }
+    if (!form.matches(".records-filter")) return;
+    if (field.name === "period" && field.value) {
+      form.elements.from.value = form.elements.to.value = "";
+    } else if (field.name === "from" || field.name === "to") {
+      form.elements.period.value = "";
+    }
+  });
 }());

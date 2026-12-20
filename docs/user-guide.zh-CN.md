@@ -4,6 +4,8 @@
 
 VisitorTrace 是面向个人主页、博客和其他小型网站的轻量级自托管访客地图与 Pageview 记录服务。生产环境需要一个 Go 可执行文件和 SQLite 数据库；GeoIP 可以使用本地数据库、在线服务或两者组合。
 
+[产品导览](./tour.zh-CN.md) · [部署指南](./deployment.zh-CN.md) · [开发指南](./development.zh-CN.md)
+
 ## 快速预览
 
 仓库提供一次性测试环境，自动创建 Site 并写入带经纬度的伪数据：
@@ -33,15 +35,15 @@ make build
 
 ## 安装发布版
 
-正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.4.6` 的 AMD64 版本：
+正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.5.0` 的 AMD64 版本：
 
 ```sh
-grep ' visitortrace-0.4.6-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.4.6-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.5.0-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.5.0-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-实际安装时将 `0.4.6` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
+实际安装时将 `0.5.0` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
 
 ## 初始化
 
@@ -110,7 +112,13 @@ Site 管理页的“聚合分析”使用相同日期范围和交互组件，并
 
 后台默认使用简体中文，语言开关会把中文、日语或英文偏好保存在浏览器中。每个 Site 可把 Public Analytics 默认语言设为“自动”、简体中文、日语或英文；自动模式按访客带权重的 `Accept-Language` 偏好选择语言。公开页的语言开关以及 `lang=zh-CN`、`lang=ja`、`lang=en` URL 参数可覆写默认值。Map Preset 中的 SVG 标题和 PV/UV 标签不随界面语言自动改写。
 
-管理总览顶部显示应用版本与运行时长、SQLite 版本/Schema/占用、可用磁盘空间、已有文件或凭据/已选择的 GeoIP 数据源数量和最近本地备份。任务表记录最近一次备份、维护清理和 GeoIP 更新的结果；低磁盘、超过 48 小时没有新备份、超过 35 天的 GeoIP、清理停滞或任务失败会显示告警。页面可直接触发立即备份、立即清理和 GeoIP 检查。
+管理总览优先显示今日浏览量和访客、昨日浏览量、今日活跃站点和近七天趋势。每个站点按自己的时区划分日期，今日至少收到一次访问的站点计为活跃。点击站点名进入统计分析，也可直接查看访问明细。最近访问时间取自仍在保留期内的明细。
+
+在日期栏展开“自定义”即可选择起止日期，按站点日历计算并包含首尾两天，单次自定义查询最多跨 100 年。趋势包含零访问日期。摘要统计全部城市、国家或地区和路径，排行榜各展示前 12 项，未知国家或地区不计入国家或地区总数。城市总数沿用地名合并规则。
+
+累计 UV 按站点、域名和合并周期计算。同一人在两个周期各访问一次，累计 UV 为 2。周期内只有首次访问所在日期增加 UV，因此某一天有 PV 也可能没有新增 UV。日期栏下方显示结束日生效的合并周期。管理员可以查看规则变更记录及国家、城市、可在地图显示的坐标各自覆盖了多少次访问。覆盖率衡量字段完整度，不能用来判断定位准确率。
+
+展开“运行状态”可查看应用版本与运行时长、SQLite 版本/Schema/占用、可用磁盘空间、已有文件或凭据/已选择的 GeoIP 数据源数量和最近本地备份。任务表记录最近一次备份、维护清理和 GeoIP 更新的结果；低磁盘、超过 48 小时没有新备份、超过 35 天的 GeoIP、清理停滞或任务失败会显示告警。页面可直接触发立即备份、立即清理和 GeoIP 检查。
 
 “管理员设置”按访问设置、GeoIP、维护与更新、账户安全分区。访问设置只管理公开 Base URL；路径不变时主机名和协议修改立即生效，路径修改在重启后生效。GeoIP 分区管理定位方案、主库和备用库、更新策略，以及已选数据集的状态卡片。各卡片可展开编辑凭证、离线库官方源或自定义镜像及校验地址。凭证不会回显，留空表示保留已保存值。保存时按需弹出管理员密码验证；登录或上次验证后 5 分钟内无需重复输入。配置原子保存，但不会自动重启。需重启的修改会在所有管理员页面右下角持续提示；可在“维护与更新”页底部主动重启，重启生效后提示消失。未保存 GeoIP 修改或等待重启的 GeoIP 配置会暂停数据集维护操作；生效后可分别检查或强制更新离线库、测试在线服务。维护与更新分区集中提供备份创建、恢复和应用更新。账户密码修改无需重启。
 
@@ -118,7 +126,9 @@ Site 管理页的“聚合分析”使用相同日期范围和交互组件，并
 
 后台“访问明细”页面显示全部 Site 的 Pageview Record，默认每页 100 条，可选择 50 或 200 条。页面使用与当前筛选绑定的游标向较早或较新记录翻页，避免数据持续写入时页码偏移。
 
-可组合使用以下精确筛选：Site、采集方式（`js` 或 `image`）、访问 hostname、UTC 起止时间、规范化路径、原始 IP、Visitor Digest、国家代码、地区代码、城市、浏览器和操作系统。页面时间按对应 Site 时区显示，悬浮可查看 UTC 时间。
+直接搜索 IP、路径或城市的一部分，或选择最近 24 小时、最近 7 天。翻页和导出沿用同一时间范围。手机端点击“详情”可查看 IP、设备和访客标识。
+
+展开“高级筛选”可组合使用以下精确筛选：Site、采集方式（`js` 或 `image`）、访问 hostname、UTC 起止时间、规范化路径、原始 IP、Visitor Digest、国家代码、地区代码、城市、浏览器和操作系统。页面时间按对应 Site 时区显示，悬浮可查看 UTC 时间。
 
 “导出当前筛选 CSV”会流式输出所有符合条件的记录，不受当前页大小影响。文件同时包含 UTC 时间和 Site 本地时间，以及采集方式、经纬度、原始 IP 和 Visitor Digest 等全部明细字段。以 `=`、`+`、`-` 或 `@` 开头的文本会增加前导单引号，避免电子表格将外部数据解释为公式。
 
@@ -187,7 +197,28 @@ Tracker 会上报当前页面 hostname。服务端以已经通过 Origin 校验�
 
 `map.js` 不记录 Pageview。它与一体式 Widget 挂载相同的 sandbox iframe，因此完整保留懒加载、Map Preset 与 URL 覆写、响应式比例更新、鼠标/触屏点位详情和公开分析跳转。无需显示地图时只加载 `tracker.js`，是占用最低的方案；只加载 `map.js` 则可展示公开统计而不采集宿主页面。
 
-Site 页面为四段可直接使用的代码提供一键复制，分别是“交互式地图 + 采集”“图片地图 + 采集”“仅采集”和“仅显示交互式地图”。资源地址已经包含在完整代码中，因此不再重复显示；需要编程调用时，可从本节文档查看各原始端点形式。
+站点页面的四种基础接入方式均可一键复制，包括“交互式地图 + 采集”“图片地图 + 采集”“仅采集”和“仅显示交互式地图”。资源地址已经包含在完整代码中，因此不再重复显示；需要编程调用时，可从本节文档查看各原始端点形式。
+
+### 单页应用
+
+普通网页使用默认代码即可。同一份文档内，同一个站点、域名和路径只上报一次。完整刷新会重新计数。
+
+使用客户端路由时，可以用下面的代码替换原来的采集脚本。首屏自动记录，后续每次路由切换完成时由应用调用 `track`。连续调用同一路径只记一次，A → B → A 记三次。查询参数和锚点不参与路径统计。
+
+```html
+<script defer data-mode="navigation" src="https://stats.example.com/embed/tracker.js?site_id=SITE_ID"></script>
+```
+
+```js
+// Astro ClientRouter
+document.addEventListener("astro:after-swap", () => {
+  window.VisitorTrace?.track(location.pathname);
+});
+```
+
+使用 Vue Router 时，在 `router.afterEach` 的成功回调中调用 `window.VisitorTrace?.track(location.pathname)`。Next.js App Router 可以在监听 `usePathname()` 的客户端组件中调用相同方法。请在脚本就绪后调用，避免重复注册监听器。
+
+如需完全自行控制，设置 `data-mode="manual"`。该模式不会自动上报首屏，每次显式调用都计入一次。只展示地图仍选用 `map.js`。
 
 ## Map Preset 与 URL 覆写
 
@@ -398,7 +429,7 @@ visitortrace update apply --config "$HOME/.config/visitortrace/config.json"
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.4.6-linux-amd64 \
+  --binary ./visitortrace-0.5.0-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

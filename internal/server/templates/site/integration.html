@@ -1,0 +1,54 @@
+{{define "site-integration"}}
+<section class="section-block" id="integration">
+  <div class="section-heading"><div><p class="eyebrow">Integration</p><h2>{{t "integration_code"}}</h2></div></div>
+  <div class="integration-method">
+    <div class="integration-method-heading"><span>01</span><h3>{{t "combined_widget"}}</h3></div>
+    <div class="integration-resource-grid">
+      <div class="integration-resource">
+        <div class="integration-resource-heading"><h3>{{t "javascript_widget"}}</h3><span class="integration-badge recommended">{{t "recommended"}}</span></div>
+        <div class="code-sample">
+          <div class="code-sample-heading"><span>{{t "embed_code"}}</span><button class="copy-control copy-button" type="button" data-copy-target="combined-snippet" title="{{t "copy"}}" aria-label="{{t "copy"}}">{{template "copy-icon" .}}<span class="sr-only">{{t "copy"}}</span></button></div>
+          <pre><code id="combined-snippet">&lt;script async src="{{.BaseURL}}/embed/widget.js?site_id={{.Site.ID}}"&gt;&lt;/script&gt;</code></pre>
+        </div>
+      </div>
+      <div class="integration-resource">
+        <div class="integration-resource-heading"><h3>{{t "image_widget"}}</h3><span class="integration-badge compatibility">{{t "compatibility_mode"}}</span></div>
+        <div class="code-sample">
+          <div class="code-sample-heading"><span>{{t "embed_code"}}</span><button class="copy-control copy-button" type="button" data-copy-target="image-widget-snippet" title="{{t "copy"}}" aria-label="{{t "copy"}}">{{template "copy-icon" .}}<span class="sr-only">{{t "copy"}}</span></button></div>
+          <pre><code id="image-widget-snippet">&lt;a href="{{.BaseURL}}/public/{{.Site.ID}}/analytics" target="_blank" rel="noopener"&gt;&lt;img src="{{.BaseURL}}/embed/widget.svg?site_id={{.Site.ID}}" width="{{.Preset.Width}}" height="{{.Preset.Height}}" alt="Visitor map" title="VisitorTrace Public Map | IP geolocation data"&gt;&lt;/a&gt;</code></pre>
+        </div>
+        <p class="integration-note">{{t "image_widget_limitations"}}</p>
+      </div>
+    </div>
+  </div>
+  <div class="integration-method">
+    <div class="integration-method-heading"><span>02</span><h3>{{t "separate_tracker"}}</h3></div>
+    <div class="integration-resource-grid">
+      <div class="integration-resource">
+        <h3>{{t "tracker_resource"}}</h3>
+        <div class="code-sample">
+          <div class="code-sample-heading"><span>{{t "embed_code"}}</span><button class="copy-control copy-button" type="button" data-copy-target="tracker-snippet" title="{{t "copy"}}" aria-label="{{t "copy"}}">{{template "copy-icon" .}}<span class="sr-only">{{t "copy"}}</span></button></div>
+          <pre><code id="tracker-snippet">&lt;script async src="{{.BaseURL}}/embed/tracker.js?site_id={{.Site.ID}}"&gt;&lt;/script&gt;</code></pre>
+        </div>
+        <details class="tracker-options">
+          <summary>{{t "spa_mode"}}</summary>
+          <p class="integration-note">{{t "spa_help"}}</p>
+          <div class="code-sample">
+            <div class="code-sample-heading"><span>SPA</span><button class="copy-control copy-button" type="button" data-copy-target="spa-snippet" aria-label="{{t "copy"}}">{{template "copy-icon" .}}</button></div>
+            <pre><code id="spa-snippet">&lt;script defer data-mode="navigation" src="{{.BaseURL}}/embed/tracker.js?site_id={{.Site.ID}}"&gt;&lt;/script&gt;</code></pre>
+          </div>
+          <code>window.VisitorTrace?.track(location.pathname)</code>
+        </details>
+      </div>
+      <div class="integration-resource">
+        <div class="integration-resource-heading"><h3>{{t "map_resource"}}</h3><span class="integration-badge recommended">{{t "interactive"}}</span></div>
+        <div class="code-sample">
+          <div class="code-sample-heading"><span>{{t "embed_code"}}</span><button class="copy-control copy-button" type="button" data-copy-target="map-control-snippet" title="{{t "copy"}}" aria-label="{{t "copy"}}">{{template "copy-icon" .}}<span class="sr-only">{{t "copy"}}</span></button></div>
+          <pre><code id="map-control-snippet">&lt;script async src="{{.BaseURL}}/embed/map.js?site_id={{.Site.ID}}"&gt;&lt;/script&gt;</code></pre>
+        </div>
+        <p class="integration-note">{{t "separated_widget_help"}}</p>
+      </div>
+    </div>
+  </div>
+</section>
+{{end}}

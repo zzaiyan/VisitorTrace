@@ -18,6 +18,10 @@
   var displayOnly = /\/map\.js$/.test(scriptURL.pathname);
   var rendersWidget = displayOnly || /\/widget\.js$/.test(scriptURL.pathname);
 
+  // "navigation" accepts revisits after a different path. Manual mode
+  // leaves both the initial hit and every subsequent hit to the caller.
+  var mode = script.getAttribute("data-mode") || "default";
+
   function getVisitorID() {
     if (siteState.visitorID) return siteState.visitorID;
     var storageKey = "visitortrace:" + siteID;
@@ -50,8 +54,13 @@
     path = normalizePath(path);
     var hostname = window.location.hostname;
     var key = siteID + "|" + hostname + "|" + path;
-    if (siteState.sent[key]) return;
-    siteState.sent[key] = true;
+    if (mode === "navigation") {
+      if (siteState.lastPath === key) return;
+      siteState.lastPath = key;
+    } else if (mode !== "manual") {
+      if (siteState.sent[key]) return;
+      siteState.sent[key] = true;
+    }
     var body = JSON.stringify({ path: path, visitor_id: getVisitorID(), hostname: hostname });
     var blob = new Blob([body], { type: "text/plain" });
     if (navigator.sendBeacon && navigator.sendBeacon(endpoint, blob)) return;
@@ -114,5 +123,5 @@
     wrapper.appendChild(frame);
     if (script.parentNode) script.parentNode.insertBefore(wrapper, script.nextSibling);
   }
-  if (!displayOnly) send(window.location.pathname);
+  if (!displayOnly && mode !== "manual") send(window.location.pathname);
 }());

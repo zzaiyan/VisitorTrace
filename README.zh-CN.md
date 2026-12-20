@@ -1,64 +1,88 @@
-# 访迹（VisitorTrace）
+<div align="center">
+
+<img src="./docs/images/banner.png" width="100%" alt="VisitorTrace · 访迹，一款自托管的访客地图和访问统计工具">
+
+# 访迹 · VisitorTrace
+
+**给个人主页、博客和小型网站加一张访客地图。**
 
 [![CI](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml)
-[![Go](https://img.shields.io/badge/Go-1.25%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![Release](https://img.shields.io/github/v/release/zzaiyan/VisitorTrace?display_name=tag&sort=semver)](https://github.com/zzaiyan/VisitorTrace/releases)
-[![License](https://img.shields.io/github/license/zzaiyan/VisitorTrace)](./LICENSE)
+[![Release](https://img.shields.io/github/v/release/zzaiyan/VisitorTrace?display_name=tag&sort=semver&color=5146d8)](https://github.com/zzaiyan/VisitorTrace/releases)
+[![Go](https://img.shields.io/badge/Go-1.25%2B-087f73?logo=go&logoColor=white)](./go.mod)
+[![License](https://img.shields.io/badge/license-GPL--3.0-42516e)](./LICENSE)
 
-面向个人主页、博客和其他小型网站的轻量级自托管访客地图与访问记录服务。
+[English](./README.md) · **简体中文** · [快速试用](#快速试用) · [接入网站](#接入网站) · [部署指南](./docs/deployment.zh-CN.md) · [使用手册](./docs/user-guide.zh-CN.md)
 
-[英文主页](./README.md) · [用户指南](./docs/user-guide.zh-CN.md) · [部署指南](./docs/deployment.zh-CN.md) · [开发指南](./docs/development.zh-CN.md) · [更新历史](./docs/update.zh-CN.md) · [第三方声明](./THIRD_PARTY_NOTICES.zh-CN.md)
+</div>
 
-## 功能
+VisitorTrace 可以在网站页脚展示一张交互地图，也可以只在后台记录访问。你可以决定把服务部署在哪里、用哪些 IP 数据源、保留多久的访问明细，以及哪些统计可以公开。
 
-- 按 Site 隔离的 Pageview 采集
-- 多域名 Site 按访问 hostname 独立统计
-- SQLite 逐条记录和持久化聚合
-- 三种 GeoIP 方案可组合本地数据库（DB-IP、MaxMind、IP2Location、ip2region）与在线服务（腾讯位置服务、高德、IPinfo、BigDataCloud），并分别查看状态和维护数据源
-- 带后端归因信息的 SVG 访客地图
-- 站点管理页交互地图，以及支持日期联动的公开/后台分析
-- 简体中文、日语和英文界面，以及按 Site 配置的公开页默认语言
-- 密码保护的管理后台
-- 可筛选、游标分页和 CSV 导出的访问明细
-- 备份、清理、GeoIP 与资源状态总览
-- 支持在线与本地文件、带 Ed25519 验签、自动备份和失败回滚的一键自更新
-- 可切换交互式 Widget/Image fallback 的实时地图预览与可扩展地图控件
-- 一体式交互 iframe/Image Widget，以及可独立组合的 Tracker 与交互式地图 Loader
+<p align="center">
+  <img src="./docs/images/analytics-zh.png" width="100%" alt="访迹公开分析页，按日期联动显示访问趋势、访客城市和世界地图">
+  <br><sub>公开分析页 · 使用演示数据。截图来自当前源码，已发布版本的界面可能有所不同。</sub>
+</p>
 
-## 快速预览
+## 从地图上的一个点开始
+
+- **想知道访客来自哪里？** 地图、趋势和排行榜使用同一日期范围。后台还显示国家、城市和坐标的覆盖率，便于排查哪些访问没有出现在地图上。
+- **国内外访客都不少？** 可以为国内外分别选择定位服务，组合本地数据库与在线查询，也可以完全离线定位。
+- **同时维护主页和博客？** 一个实例可管理多个站点。每个站点独立设置来源域名、统计时区、访客合并周期和公开权限。
+- **想长期运行在自己的服务器上？** Go 可执行文件内嵌前端和底图，数据存入 SQLite。支持备份、恢复和带签名校验的更新，服务器无需 Node.js 或独立数据库服务。
+
+[查看后台、访问明细和手机版界面](./docs/tour.zh-CN.md)
+
+## 快速试用
+
+准备 Go 1.25 或更新版本、Git 和 POSIX Shell。在开发机运行以下命令，即可用模拟数据浏览界面。
 
 ```sh
+git clone https://github.com/zzaiyan/VisitorTrace.git
+cd VisitorTrace
 ./tools/preview-demo.sh
 ```
 
-脚本会创建临时数据库、写入带地理坐标的伪数据并启动本地服务。默认后台密码为 `VisitorTrace2026`；按 `Ctrl-C` 停止后会清理临时数据。
+打开[本地管理后台](http://127.0.0.1:8790/admin/login)，演示密码为 `VisitorTrace2026`。终端会打印本次演示的公开分析页和地图地址。按 `Ctrl+C` 会清理临时数据库。
 
-## 构建
+> 演示站点已写入模拟坐标。首次打开时看到 GeoIP 未配置或尚无备份的提醒，仍可查看地图和统计。请勿将演示环境暴露到公网。
 
-需要 Go 1.25 或更新版本。
+**准备正式使用？** 从 [GitHub Releases](https://github.com/zzaiyan/VisitorTrace/releases) 选择 Linux AMD64 或 ARM64 二进制，按[部署指南](./docs/deployment.zh-CN.md)完成校验、初始化、systemd 和 HTTPS 配置。使用源码构建时，运行 `make check` 和 `make build`。
 
-```sh
-make check
-make build
-./bin/visitortrace version
+## 接入网站
+
+在「站点管理」中新建站点，填写完整的允许来源，例如 `https://blog.example.com`。确认时区后，在「接入代码」中复制合适的片段。
+
+| 使用场景 | 接入方式 | 记录访问 | 显示地图 |
+| --- | --- | :---: | :---: |
+| 博客全站统计，不改变页面布局 | `tracker.js` | ✓ | — |
+| 在首页统计并展示交互地图 | `widget.js` | ✓ | ✓ |
+| 全站已经统计，只在关于页显示地图 | `map.js` | — | ✓ |
+| 无法运行 JavaScript 的页面 | `widget.svg` | 有条件 | 静态图片 |
+
+例如，在博客的公共布局加载采集脚本，仅在关于页额外加载地图。将示例域名和 `SITE_ID` 替换为自己的配置。
+
+```html
+<!-- 全站共用 -->
+<script async src="https://stats.example.com/embed/tracker.js?site_id=SITE_ID"></script>
+
+<!-- 仅放在需要地图的位置 -->
+<script async src="https://stats.example.com/embed/map.js?site_id=SITE_ID"></script>
 ```
 
-正式版本会在 [GitHub Releases](https://github.com/zzaiyan/VisitorTrace/releases) 提供 `visitortrace-<版本>-linux-amd64`、`visitortrace-<版本>-linux-arm64` 二进制、校验文件、许可证和对应源码归档。每个二进制还会内嵌版本、Commit、构建时间和数据库 Schema 信息，可通过 `visitortrace version` 查看。
+使用一体式组件时，单独加载 `widget.js` 即可。图片模式依赖有效的 Referer，图片代理和缓存可能影响计数。使用客户端路由时，请看[单页应用接入说明](./docs/user-guide.zh-CN.md#单页应用)。
 
-## 基本启动
+## 数据与公开范围
 
-```sh
-./bin/visitortrace init \
-  --data-dir "$HOME/.local/share/visitortrace" \
-  --config "$HOME/.config/visitortrace/config.json" \
-  --geoip /path/to/geoip.mmdb
+公开页只提供聚合统计。管理员可以查看访问路径、原始 IP、访客标识和设备信息。浏览器会尝试在本地存储按站点生成的随机标识。启用在线定位时，所选服务商会收到待查询的 IP。
 
-./bin/visitortrace serve \
-  --config "$HOME/.config/visitortrace/config.json"
-```
+访问明细可保留 1–90 天或不限期。明细过期后，已生成的历史聚合仍然保留。累计 UV 按站点、域名和合并周期计算，跨周期回访会再次计入。
 
-配置、Site 创建、网站接入和地图参数请参阅[用户指南](./docs/user-guide.zh-CN.md)；systemd 与宝塔 Nginx/SSL 配置见[部署指南](./docs/deployment.zh-CN.md)。
+## 文档
 
-## 许可证
+| 我想了解 | 入口 |
+| --- | --- |
+| 浏览界面，理解统计口径 | [产品导览](./docs/tour.zh-CN.md) · [使用手册](./docs/user-guide.zh-CN.md) |
+| 配置服务器、反向代理与证书 | [部署指南](./docs/deployment.zh-CN.md) |
+| 从源码构建、运行测试或参与开发 | [开发指南](./docs/development.zh-CN.md) · [贡献指南](./CONTRIBUTING.md) |
+| 查看版本变化或反馈问题 | [更新历史](./docs/update.zh-CN.md) · [Issues](https://github.com/zzaiyan/VisitorTrace/issues) |
 
-VisitorTrace 是采用 [GNU 通用公共许可证第 3 版](./LICENSE)发布的自由软件。第三方组件和数据继续适用各自的许可证，详见[第三方声明](./THIRD_PARTY_NOTICES.zh-CN.md)。
+VisitorTrace 使用 [GNU GPL v3](./LICENSE) 许可。底图、地名和其他依赖的来源见[第三方声明](./THIRD_PARTY_NOTICES.zh-CN.md)。

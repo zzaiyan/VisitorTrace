@@ -6,7 +6,7 @@
 
 ## 设计边界
 
-VisitorTrace 是一个单进程 Go 服务。生产运行只依赖可执行文件、SQLite 数据库和本地 GeoIP MMDB，不需要 Node.js、Redis、消息队列或独立任务服务。Admin Console 和 Public Analytics 使用服务端渲染，浏览器资源嵌入可执行文件。
+VisitorTrace 是一个单进程 Go 服务。运行时使用一个可执行文件和 SQLite 数据库，定位可选用本地 MMDB、xdb 或在线服务，不需要 Node.js、Redis、消息队列或独立任务服务。Admin Console 和 Public Analytics 使用服务端渲染，浏览器资源嵌入可执行文件。
 
 主要包职责：
 
@@ -34,6 +34,8 @@ go mod verify
 
 `make check` 执行常规测试和静态检查，`tools/preview-demo.sh` 提供带伪数据的本地人工预览环境。主动重启或恢复备份导致服务退出后，预览脚本会自动重新启动服务；按 `Ctrl-C` 结束预览并清理临时数据。
 
+可选浏览器回归测试使用独立的本地演示服务。先运行 `tools/preview-demo.sh`，另开终端在安装了 `playwright-core` 的环境里运行 `CHROME_BIN=/path/to/chrome node tools/test-browser.cjs`。如果自定义演示端口或密码，两个终端使用相同的环境变量。
+
 ## GeoIP 集成验证
 
 常规测试不会下载 GeoIP 数据，也不需要后端凭证。如需验证真实数据库和官方更新链路，请将 `docs/geoip-test.example.json` 复制为 Git 忽略的本地文件 `.geoip-test.json`，填写数据库路径、测试 IP 和凭证：
@@ -52,13 +54,29 @@ make geoip-integration
 
 该文件已加入 Git 忽略规则，集成测试使用内存日志，因此凭证不会提交或打印。MaxMind 条目使用 `account_id` 和 `license_key`，IP2Location 使用 `token`，DB-IP 不需要凭证。该测试会发起真实网络请求并可能下载较大的数据库，因此只手动执行，不纳入默认 `make check`。
 
-只有修改 Public Analytics 交互前端或底图时才需要 Node.js。`web/analytics-entry.js` 使用 ECharts 的按需模块，`web/assets/world.geo.json` 与 SVG 底图来自同一锁定版本的社区数据 `@surbowl/world-geo-json-zh` 2.1.5（见[底图来源](../tools/basemap/README.md)），生成时保留小岛屿和十段线多边形。执行：
+## 前端与视觉资源
+
+界面由 Go 模板渲染。改完模板或样式后，重新构建 Go 可执行文件即可查看效果。
+
+| 任务 | 入口 |
+| --- | --- |
+| 修改通用页面、导航和图标 | [layout.html](../internal/server/templates/layout.html) 和 [parts](../internal/server/templates/parts/) |
+| 修改站点分区、管理员设置 | [site](../internal/server/templates/site/) 和 [settings](../internal/server/templates/settings/) |
+| 调整配色、排版和响应式布局 | [styles](../internal/server/assets/styles/)，Go 按文件名顺序拼成一个样式表 |
+| 修改页面切换和总览交互 | [app-entry.js](../web/app-entry.js) 和 [console.js](../web/console.js) |
+| 调整采集和嵌入行为 | [tracker.js](../internal/server/assets/tracker.js)，直接嵌入 Go |
+
+浏览器切换页面前会发出 `vt:before-swap`，可在这里释放图表和事件监听器。页面和地址更新完成后，通过 `vt:after-swap` 恢复分区和控件状态。需要同时检查直接打开带片段的地址、站内切换、浏览器后退及关闭脚本后的行为。
+
+[品牌图标](../internal/server/assets/mark.svg) 同时用于导航和浏览器标签页。若需要重新生成头图和登录页插图，在可用 `playwright-core` 和 Chromium 的环境中从仓库根目录运行 `CHROME_BIN=/path/to/chrome node tools/build-brand.cjs`。脚本使用项目底图绘制装饰性网点，实际统计地图保留原始几何。导览截图只使用本地演示数据。
+
+修改浏览器脚本后，使用 Node.js 24 构建。`web/analytics-entry.js` 使用 ECharts 的按需模块，`web/assets/world.geo.json` 与 SVG 底图来自同一锁定版本的社区数据 `@surbowl/world-geo-json-zh` 2.1.5（见[底图来源](../tools/basemap/README.md)），生成时保留小岛屿和十段线多边形。执行：
 
 ```sh
 make frontend
 ```
 
-该命令使用 `package-lock.json` 安装依赖，生成并提交 `internal/server/assets/analytics.js` 及预压缩的 `.br`、`.gz` 文件。Go 构建直接嵌入这些产物，生产服务器不需要 Node.js，也不会在请求时消耗 CPU 压缩脚本。交互增强失败时必须保留服务端统计、同日期范围 SVG 和基础趋势图。
+该命令使用 `package-lock.json` 安装依赖，生成并提交 `internal/server/assets/` 下的 `app.js`、`analytics.js` 及预压缩的 `.br`、`.gz` 文件。Go 构建直接嵌入这些产物，生产服务器不需要 Node.js，也不会在请求时消耗 CPU 压缩脚本。交互增强失败时必须保留服务端统计、同日期范围 SVG 和基础趋势图。
 
 ## 数据库演进
 
@@ -84,7 +102,7 @@ Hostname 聚合不属于敏感数据，Public Analytics 和 Admin Analytics 都�
 
 Site 数据清空会在一个事务中先关闭采集和公开展示，再删除逐条记录、访客登记、聚合和地图位置，并轮换 Site HMAC 密钥。永久删除同样先关闭对外能力，再依靠外键级联清理。HTTP 层还要求管理员密码与 Site 显示名称双重确认。
 
-GeoIP Resolver 每次只打开配置中的一个后端。`provider_dbip.go`、`provider_maxmind.go` 和 `provider_ip2location.go` 分别负责数据库校验、Schema 映射、归因信息和官方更新 profile；通用 Resolver 只负责打开 MMDB、选择 adapter 和返回统一的 `geoip.Location` 字段。DB-IP 与 MaxMind 使用嵌套的 country/subdivision/city/location 结构；IP2Location 主要使用扁平的 country/region/city/latitude/longitude 结构，同时兼容其 MaxMind 结构 MMDB 变体。
+每个本地 Resolver 对应一个数据源，组合方案由 `geoip.Chain` 协调。`provider_dbip.go`、`provider_maxmind.go` 和 `provider_ip2location.go` 分别负责数据库校验、Schema 映射、归因信息和官方更新 profile；通用 Resolver 只负责打开 MMDB、选择 adapter 和返回统一的 `geoip.Location` 字段。DB-IP 与 MaxMind 使用嵌套的 country/subdivision/city/location 结构；IP2Location 主要使用扁平的 country/region/city/latitude/longitude 结构，同时兼容其 MaxMind 结构 MMDB 变体。
 
 更新器在启动时和每 24 小时运行。provider profile 为 DB-IP/IP2Location 选择按自然月判断，为 MaxMind 选择 72 小时新鲜度。MaxMind 官方请求使用 Basic Authentication，IP2Location 通过查询参数接收 Download Token；认证与官方主机绑定，不会发送给自定义镜像。更新器按内容识别原始 MMDB、gzip MMDB、tar.gz 和 ZIP，归档中必须且只能包含一个 MMDB。`{YYYY-MM}` 使用 UTC 月份展开。下载输入限制为 1 GiB，展开后的 MMDB 限制为 2 GiB。配置 SHA-256 sidecar 时先校验下载容器，随后始终执行 MMDB 完整验证。候选文件与目标位于同一文件系统，通过重命名激活，上一版保留为 `.previous`。服务通过互斥保护的 Resolver 热交换，避免关闭仍在查询的旧句柄。
 
@@ -133,15 +151,15 @@ Release 工作流只把公钥嵌入正式二进制。私钥仅暴露给受 Envir
 
 ```sh
 make build \
-  VERSION=0.4.6 \
+  VERSION=0.5.0 \
   UPDATE_PUBLIC_KEY="BASE64_RAW_ED25519_PUBLIC_KEY"
 ```
 
 发布使用语义化版本标签。确认 `main` 的 CI 通过后创建并推送标签：
 
 ```sh
-git tag -a v0.4.6 -m "VisitorTrace v0.4.6"
-git push origin v0.4.6
+git tag -a v0.5.0 -m "VisitorTrace v0.5.0"
+git push origin v0.5.0
 ```
 
 `.github/workflows/release.yml` 会重新执行测试，使用 `CGO_ENABLED=0` 构建 `visitortrace-<版本>-linux-amd64` 和 `visitortrace-<版本>-linux-arm64`，并将版本、Commit、构建时间、数据库 Schema 和公钥嵌入二进制。工作流从实际文件生成 SHA-256、大小和更新清单，再用最终公钥验签。每个 Release 还会包含未经修改的 GPL 文本和由同一标签 Commit 生成的源码归档，所有文件都纳入 `checksums.txt`。验证完成的文件先上传到草稿 Release，全部成功后才公开；任务重跑可以刷新同一草稿，不能覆盖已经发布的版本。含 `-` 的 SemVer 标签会发布为 prerelease，不会替换稳定版 `releases/latest`。
@@ -150,10 +168,10 @@ git push origin v0.4.6
 
 ```sh
 go run ./tools/release-manifest generate \
-  --version 0.4.6 \
-  --published-at 2026-11-14T00:00:00Z \
-  --asset linux-amd64=dist/visitortrace-0.4.6-linux-amd64 \
-  --asset linux-arm64=dist/visitortrace-0.4.6-linux-arm64 \
+  --version 0.5.0 \
+  --published-at 2026-12-20T00:00:00Z \
+  --asset linux-amd64=dist/visitortrace-0.5.0-linux-amd64 \
+  --asset linux-arm64=dist/visitortrace-0.5.0-linux-arm64 \
   --output manifest.unsigned.json
 
 go run ./tools/release-manifest sign \

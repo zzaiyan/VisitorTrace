@@ -33,3 +33,7 @@ visitortrace.json
 
 # Local GeoIP integration cache
 /.geoip-cache/
+
+# Private console exports (including browser-numbered duplicates)
+visitortrace-pageviews*.csv
+visitortrace-aggregates*.csv

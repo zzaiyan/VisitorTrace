@@ -1,0 +1,429 @@
+@media (max-width: 920px) {
+  .preset-layout,
+  .analytics-grid,
+  .admin-chart-grid {
+    grid-template-columns: 1fr;
+  }
+  .operations-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .operations-grid > div:nth-child(3n) {
+    border-right: 1px solid var(--line);
+  }
+  .operations-grid > div:nth-child(2n) {
+    border-right: 0;
+  }
+  .operations-grid > div:nth-last-child(-n + 3) {
+    border-bottom: 1px solid var(--line);
+  }
+  .operations-grid > div:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+  .dimension-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .records-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aggregate-export {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .integration-resource-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .integration-resource-grid > .integration-resource {
+    padding-right: 0;
+  }
+  .integration-resource-grid > .integration-resource + .integration-resource {
+    padding-top: 20px;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}
+@media (max-width: 620px) {
+  .settings-jump {
+    flex-wrap: nowrap;
+    gap: 20px;
+    overflow-x: auto;
+  }
+  .settings-overview {
+    grid-template-columns: 1fr;
+  }
+  .restart-toast {
+    right: 12px;
+    bottom: 12px;
+  }
+  .settings-jump a {
+    flex: 0 0 auto;
+  }
+  .integration-method,
+  .site-settings-group {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 21px 0;
+  }
+  .site-settings-actions .button {
+    width: 100%;
+  }
+  .configuration-group {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 21px 0;
+  }
+  .preset-cards {
+    flex-direction: column;
+  }
+  .preset-card {
+    text-align: left;
+  }
+  .configuration-actions {
+    padding: 17px 16px;
+  }
+  .configuration-actions .field,
+  .configuration-actions .button {
+    flex-basis: 100%;
+  }
+  .credential-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .credential-panel {
+    padding-right: 0;
+  }
+  .credential-panel + .credential-panel {
+    padding-top: 20px;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .password-fields {
+    grid-template-columns: 1fr;
+  }
+  .password-settings-form > .button {
+    width: 100%;
+  }
+  .task-summary {
+    grid-template-columns: 1fr;
+  }
+  .task-summary > span {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .operations-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .operations-grid {
+    grid-template-columns: 1fr;
+  }
+  .restore-panel {
+    grid-template-columns: 1fr;
+  }
+  .restore-form > .button {
+    margin-left: 0;
+  }
+  .operations-grid > div,
+  .operations-grid > div:nth-child(2n),
+  .operations-grid > div:nth-child(3n),
+  .operations-grid > div:nth-last-child(-n + 2) {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .operations-grid > div:last-child {
+    border-bottom: 0;
+  }
+  .update-status {
+    grid-template-columns: 1fr;
+  }
+  .update-status > div {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .update-status > div:last-child {
+    border-bottom: 0;
+  }
+  .update-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .update-methods {
+    grid-template-columns: 1fr;
+  }
+  .update-method {
+    padding-right: 0;
+  }
+  .update-method + .update-method {
+    margin-top: 20px;
+    padding-top: 20px;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .update-method-heading p {
+    min-height: 0;
+  }
+  .update-file-grid {
+    grid-template-columns: 1fr;
+  }
+  .update-submit-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .geoip-manual {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .geoip-manual .inline-actions {
+    width: 100%;
+  }
+  .geoip-manual .button {
+    flex: 1;
+  }
+  .geoip-dataset-grid {
+    grid-template-columns: 1fr;
+  }
+  .geoip-dataset-actions form {
+    flex: 1;
+  }
+  .geoip-dataset-actions .button {
+    width: 100%;
+  }
+  .geoip-editor-fields {
+    grid-template-columns: 1fr;
+  }
+  .geoip-config-save {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .records-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .records-heading-actions {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .records-heading-actions form,
+  .records-heading-actions .button {
+    width: 100%;
+  }
+  .header-actions {
+    width: 100%;
+  }
+  .header-actions .button {
+    flex: 1;
+  }
+  .site-grid,
+  .field-grid.two,
+  .field-grid.four,
+  .dimension-grid,
+  .danger-grid,
+  .records-filter,
+  .aggregate-export,
+  .admin-chart-grid,
+  .credential-grid {
+    grid-template-columns: 1fr;
+  }
+  .site-card {
+    grid-template-columns: 1fr;
+  }
+  .site-map {
+    min-height: 160px;
+  }
+  .form-panel {
+    padding: 20px;
+  }
+  .color-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .preview-stage {
+    min-height: 230px;
+    padding: 12px;
+  }
+}
+@media (max-width: 940px) {
+  .activity-sites .mini-bars {
+    display: none;
+  }
+  .activity-sites article {
+    grid-template-columns: 1fr auto auto;
+    gap: 16px;
+  }
+  .settings-jump {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .preview-stage {
+    position: static;
+  }
+}
+@media (max-width: 760px) {
+  .panel-head,
+  .page-header,
+  .analytics-heading {
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: start;
+  }
+  .page-header > div,
+  .analytics-heading > div {
+    max-width: 100%;
+  }
+  .section-block,
+  .coverage,
+  .activity-sites,
+  .activity-panel,
+  .data-panel,
+  .trend-panel,
+  .analytics-map:not(.site-analytics-map),
+  .form-panel {
+    padding: 16px;
+  }
+  .section-heading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .site-card,
+  .records-filter-section .advanced .records-filter {
+    grid-template-columns: 1fr;
+  }
+  .metric-strip,
+  .coverage dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metric-strip > div {
+    padding: 14px;
+  }
+  .metric-strip strong {
+    font-size: 25px;
+  }
+  .metric-strip span {
+    font-size: 12px;
+  }
+  .metric-strip .icon {
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+    border-radius: 7px;
+  }
+  .activity-sites article {
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+  }
+  .activity-sites article > div:first-child {
+    grid-column: 1/-1;
+  }
+  .week-view small {
+    font-size: 10px;
+  }
+  .range-nav,
+  .switcher {
+    max-width: 100%;
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .range-nav a,
+  .switcher button {
+    padding: 8px;
+    flex: none;
+    font-size: 12px;
+  }
+  .date-tools {
+    gap: 7px;
+  }
+  .custom-range summary {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .custom-range .field {
+    min-width: 0;
+    flex: 1 1 120px;
+  }
+  .field input,
+  .field textarea,
+  .field select {
+    font-size: 16px;
+  }
+  .custom-range input {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  .metric-note {
+    line-height: 1.7;
+  }
+  .operation-actions {
+    flex-wrap: wrap;
+  }
+  .ops-details {
+    padding-inline: 15px;
+  }
+  .header-actions {
+    flex-wrap: wrap;
+  }
+  .header-actions .button {
+    flex: auto;
+  }
+  .settings-jump {
+    gap: 16px;
+  }
+  .analytics-grid,
+  .admin-chart-grid,
+  .dimension-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .range-caption {
+    width: 100%;
+    margin-bottom: 6px;
+  }
+  .site-heading .header-actions {
+    max-width: 100%;
+  }
+  .site-heading .button {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 620px) {
+  .site-section-nav:lang(zh) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #e9edf7;
+    border: 0;
+  }
+  .site-section-nav:lang(zh) a {
+    width: 100%;
+    text-align: center;
+    border: 0;
+    padding: 9px 0;
+    border-radius: 8px;
+  }
+  .site-section-nav:lang(zh) a[aria-current] {
+    background: white;
+    box-shadow: var(--shadow);
+  }
+  .public-header {
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .public-header-meta {
+    max-width: 100%;
+  }
+  .public-header .public-admin-link {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .custom-range .field {
+    max-width: 100%;
+  }
+}

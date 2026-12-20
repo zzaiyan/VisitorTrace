@@ -1,33 +1,19 @@
 {{define "content"}}
 <header class="public-header">
-  <a class="brand" href="{{appPath (printf "/public/%s/analytics" .Site.ID)}}"><span class="brand-mark">VT</span><span><strong>VisitorTrace</strong><small>访迹</small></span></a>
-  <div class="public-header-meta"><span class="public-site-id">{{.Site.ID}}</span><a class="button ghost public-admin-link" href="{{appPath (printf "/admin/sites/%s" .Site.ID)}}">{{t "admin_console"}}</a><nav class="language-nav" aria-label="Language"><a href="{{languageURL "zh-CN"}}" {{if languageIs "zh-CN"}}aria-current="page"{{end}}>中文</a><a href="{{languageURL "ja"}}" {{if languageIs "ja"}}aria-current="page"{{end}}>日本語</a><a href="{{languageURL "en"}}" {{if languageIs "en"}}aria-current="page"{{end}}>EN</a></nav></div>
+  <a class="brand" href="{{appPath (printf "/public/%s/analytics" .Site.ID)}}">{{template "brand" .}}</a>
+  <div class="public-header-meta"><a class="button ghost public-admin-link" href="{{appPath (printf "/admin/sites/%s" .Site.ID)}}">{{t "admin_console"}}</a><nav class="language-nav" aria-label="Language"><a href="{{languageURL "zh-CN"}}" {{if languageIs "zh-CN"}}aria-current="page"{{end}}>中文</a><a href="{{languageURL "ja"}}" {{if languageIs "ja"}}aria-current="page"{{end}}>日本語</a><a href="{{languageURL "en"}}" {{if languageIs "en"}}aria-current="page"{{end}}>EN</a></nav></div>
 </header>
 <main class="public-main">
-  <header class="analytics-heading">
-    <div><p class="eyebrow">Analytics</p><h1>{{.Site.Name}}</h1><p class="subhead">{{.Analytics.StartDate}} {{t "date_to"}} {{.Analytics.EndDate}}</p></div>
-    <nav class="range-nav" aria-label="{{t "analytics_range"}}"><a href="?range=today" {{if selected .Range "today"}}aria-current="page"{{end}}>{{t "today"}}</a><a href="?range=7d" {{if selected .Range "7d"}}aria-current="page"{{end}}>7 {{t "days"}}</a><a href="?range=30d" {{if selected .Range "30d"}}aria-current="page"{{end}}>30 {{t "days"}}</a><a href="?range=90d" {{if selected .Range "90d"}}aria-current="page"{{end}}>90 {{t "days"}}</a><a href="?range=all" {{if selected .Range "all"}}aria-current="page"{{end}}>{{t "all"}}</a></nav>
-  </header>
-  <section class="metric-strip public-metrics" aria-label="{{t "analytics_summary"}}">
-    <div><span>{{t "pageviews"}}</span><strong>{{formatCount .Analytics.Pageviews}}</strong></div>
-    <div><span>{{t "unique_visitors"}}</span><strong>{{formatCount .Analytics.UniqueVisitors}}</strong></div>
-    <div><span>{{t "cities"}}</span><strong>{{len .Analytics.Cities}}</strong></div>
-    <div><span>{{t "countries_regions"}}</span><strong>{{len .Analytics.Countries}}</strong></div>
-  </section>
-  <section class="analytics-grid">
+{{template "analytics-controls" .}}
+<section class="analytics-grid">
     <div class="analytics-map">
       <div class="section-heading"><div><p class="eyebrow">Geography</p><h2>{{t "visitor_map"}}</h2></div><span class="muted">{{t "selected_range"}}</span></div>
       <div class="interactive-map-shell"><div id="geo-chart" class="interactive-chart geo-chart" role="img" aria-label="{{.Site.Name}} {{t "visitor_map"}}"></div><div class="map-controls" data-map-controls data-reset-label="{{t "reset_map_view"}}" role="toolbar" aria-label="{{t "map_controls"}}"></div></div>
-      <a class="chart-fallback" href="{{.MapURL}}" target="_blank" rel="noopener"><img src="{{.MapURL}}" alt="{{.Site.Name}} {{t "visitor_map"}}"></a>
+      {{template "map-fallback" .MapURL}}
       {{template "geoip-attributions" .}}
     </div>
-    <div class="trend-panel">
-      <div class="section-heading"><div><p class="eyebrow">Trend</p><h2>{{t "visit_trend"}}</h2></div></div>
-      <div id="trend-chart-interactive" class="interactive-chart trend-chart-interactive" role="img" aria-label="{{t "daily_visit_trend"}}"></div>
-      <div class="chart-fallback"><div class="trend-chart" id="trend-chart" aria-label="{{t "daily_visit_trend"}}">{{range .Analytics.Daily}}<span class="trend-bar" data-value="{{.Pageviews}}" title="{{.Date}} · {{.Pageviews}} PV / {{.UniqueVisitors}} UV"></span>{{else}}<p class="muted">{{t "no_data"}}</p>{{end}}</div>
-      <div class="trend-legend"><span><i class="legend-pv"></i>Pageviews</span><span>{{len .Analytics.Daily}} {{t "active_dates"}}</span></div></div>
-    </div>
-  </section>
+    {{template "trend-panel" .}}
+</section>
   <section class="dimension-grid">
     <div class="data-panel"><div class="section-heading"><h2>{{t "hostnames"}}</h2></div><table><thead><tr><th>{{t "hostname"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Hostnames}}<tr><td><code>{{.Value}}</code></td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
     <div class="data-panel"><div class="section-heading"><h2>{{t "countries_regions"}}</h2></div><table><thead><tr><th>{{t "code"}}</th><th>PV</th><th>UV</th></tr></thead><tbody>{{range .Analytics.Countries}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{formatCount .UniqueVisitors}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
@@ -35,17 +21,8 @@
     <div class="data-panel"><div class="section-heading"><h2>{{t "browsers"}}</h2></div><table><thead><tr><th>{{t "type"}}</th><th>PV</th><th>{{t "share"}}</th></tr></thead><tbody>{{range .Analytics.Browsers}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{metricPercent .Pageviews $.Analytics.Pageviews}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
     <div class="data-panel"><div class="section-heading"><h2>{{t "operating_systems"}}</h2></div><table><thead><tr><th>{{t "type"}}</th><th>PV</th><th>{{t "share"}}</th></tr></thead><tbody>{{range .Analytics.OperatingSystems}}<tr><td>{{.Value}}</td><td>{{formatCount .Pageviews}}</td><td>{{metricPercent .Pageviews $.Analytics.Pageviews}}</td></tr>{{else}}<tr><td colspan="3" class="empty-cell">{{t "no_data"}}</td></tr>{{end}}</tbody></table></div>
   </section>
-  <section class="custom-range"><form method="get"><input type="hidden" name="range" value="custom"><label class="field"><span>{{t "start_date"}}</span><input type="date" name="start" value="{{.Analytics.StartDate}}" required></label><label class="field"><span>{{t "end_date"}}</span><input type="date" name="end" value="{{.Analytics.EndDate}}" required></label><button class="button ghost" type="submit">{{t "query"}}</button></form></section>
+
 </main>
 <footer class="public-footer"><span>VisitorTrace · 访迹</span><span>{{t "aggregate_only"}}</span></footer>
-<script type="application/json" id="analytics-data">{{.ChartJSON}}</script>
-<script defer src="{{assetPath "/assets/analytics.js"}}"></script>
-<script>
-(function () {
-  var bars = document.querySelectorAll(".trend-bar");
-  var max = 0;
-  bars.forEach(function (bar) { max = Math.max(max, Number(bar.dataset.value) || 0); });
-  bars.forEach(function (bar) { bar.style.height = (max ? Math.max(3, Number(bar.dataset.value) / max * 100) : 3) + "%"; });
-}());
-</script>
+{{template "analytics-scripts" .}}
 {{end}}

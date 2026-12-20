@@ -1,3 +1,4 @@
+{{define "brand"}}<img class="brand-mark" src="{{assetPath "/assets/mark.svg"}}" width="38" height="38" alt=""><strong>VisitorTrace</strong>{{end}}
 {{define "iana-timezone-list"}}
 <datalist id="iana-timezones">
   <option value="UTC">
@@ -69,26 +70,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
+  <link rel="icon" type="image/svg+xml" href="{{assetPath "/assets/mark.svg"}}">
   <title>{{if .Title}}{{.Title}} · {{end}}VisitorTrace · 访迹</title>
   <link rel="stylesheet" href="{{assetPath "/admin/assets/style.css"}}">
 </head>
 <body class="{{if .Admin}}admin-shell{{if .RestartPending}} restart-pending{{end}}{{else}}public-shell{{end}}"{{if .Admin}} data-stepup-title="{{t "stepup_dialog_title"}}" data-stepup-body="{{t "stepup_dialog_body"}}" data-stepup-submit="{{t "stepup_submit"}}" data-stepup-cancel="{{t "cancel"}}" data-stepup-password="{{t "administrator_password"}}" data-auth-context-url="{{appPath "/admin/auth/context"}}" data-auth-verify-url="{{appPath "/admin/auth/verify"}}" data-auth-login-url="{{appPath "/admin/login"}}" data-auth-confirm-title="{{t "auth_confirm_title"}}" data-auth-target-label="{{t "auth_target_label"}}" data-auth-target-mismatch="{{t "auth_target_mismatch"}}" data-auth-password-invalid="{{t "auth_password_invalid"}}" data-auth-request-failed="{{t "auth_request_failed"}}" data-auth-unavailable="{{t "auth_unavailable"}}"{{end}}>
   {{if .Admin}}
+  <a class="skip-content" href="#main">{{t "skip_content"}}</a>
   <aside class="sidebar">
-    <a class="brand" href="{{appPath "/admin"}}"><span class="brand-mark">VT</span><span><strong>VisitorTrace</strong><small>访迹</small></span></a>
+    <a class="brand" href="{{appPath "/admin"}}">{{template "brand" .}}</a>
     <nav class="side-nav" aria-label="{{t "admin_navigation"}}">
-      <a href="{{appPath "/admin"}}" {{if eq .Active "dashboard"}}aria-current="page"{{end}}>{{t "dashboard"}}</a>
-      <a href="{{appPath "/admin/sites"}}" {{if eq .Active "sites"}}aria-current="page"{{end}}>{{t "sites"}}</a>
-      <a href="{{appPath "/admin/records"}}" {{if eq .Active "records"}}aria-current="page"{{end}}>{{t "records"}}</a>
-      <a href="{{appPath "/admin/settings"}}" {{if eq .Active "settings"}}aria-current="page"{{end}}>{{t "settings"}}</a>
+      <a href="{{appPath "/admin"}}" {{if eq .Active "dashboard"}}aria-current="page"{{end}}>{{template "icon-grid"}}<span>{{t "dashboard"}}</span></a>
+      <a href="{{appPath "/admin/sites"}}" {{if eq .Active "sites"}}aria-current="page"{{end}}>{{template "icon-globe"}}<span>{{t "sites"}}</span></a>
+      <a href="{{appPath "/admin/records"}}" {{if eq .Active "records"}}aria-current="page"{{end}}>{{template "icon-list"}}<span>{{t "records"}}</span></a>
+      <a href="{{appPath "/admin/settings"}}" {{if eq .Active "settings"}}aria-current="page"{{end}}>{{template "icon-settings"}}<span>{{t "settings"}}</span></a>
     </nav>
     <nav class="language-nav admin-language-nav" aria-label="Language"><a href="{{languageURL "zh-CN"}}" {{if languageIs "zh-CN"}}aria-current="page"{{end}}>中文</a><a href="{{languageURL "ja"}}" {{if languageIs "ja"}}aria-current="page"{{end}}>日本語</a><a href="{{languageURL "en"}}" {{if languageIs "en"}}aria-current="page"{{end}}>EN</a></nav>
     <form class="logout-form" method="post" action="{{appPath "/admin/logout"}}">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button class="button ghost full" type="submit">{{t "logout"}}</button>
+      <button class="button ghost full" type="submit" aria-label="{{t "logout"}}" title="{{t "logout"}}">{{template "icon-exit"}}<span>{{t "logout"}}</span></button>
     </form>
   </aside>
-  <main class="workspace">
+  <main class="workspace" id="main" tabindex="-1">
     {{if .Flash}}<div class="notice success" role="status">{{.Flash}}</div>{{end}}
     {{if .Error}}<div class="notice danger" role="alert">{{.Error}}</div>{{end}}
     {{template "content" .}}

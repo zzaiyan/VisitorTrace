@@ -25,24 +25,32 @@ type DeduplicationRuleChange struct {
 }
 
 type PublicAnalyticsData struct {
-	SiteID             string
-	SiteName           string
-	StartDate          string
-	EndDate            string
-	Pageviews          int64
-	UniqueVisitors     int64
-	Daily              []DailyMetric
-	Hostnames          []AnalyticsMetric
-	Countries          []AnalyticsMetric
-	Cities             []AnalyticsMetric
-	Browsers           []AnalyticsMetric
-	OperatingSystems   []AnalyticsMetric
-	Paths              []AnalyticsMetric
-	MapPoints          []MapPoint
-	DeduplicationRules []DeduplicationRuleChange
+	SiteID                             string
+	SiteName                           string
+	StartDate                          string
+	EndDate                            string
+	Pageviews                          int64
+	UniqueVisitors                     int64
+	CityCount, CountryCount, PathCount int
+	CountryPV, CityPV, MappedPV        int64
+	MaxDailyPV                         int64
+	ActiveDays                         int
+	WindowDays                         int
+	Daily                              []DailyMetric
+	Hostnames                          []AnalyticsMetric
+	Countries                          []AnalyticsMetric
+	Cities                             []AnalyticsMetric
+	Browsers                           []AnalyticsMetric
+	OperatingSystems                   []AnalyticsMetric
+	Paths                              []AnalyticsMetric
+	MapPoints                          []MapPoint
+	DeduplicationRules                 []DeduplicationRuleChange
 }
 
+func (a PublicAnalyticsData) UnknownPV() int64 { return a.Pageviews - a.CountryPV }
+
 type SiteOverview struct {
+	Latest          string
 	Pageviews       int64
 	UniqueVisitors  int64
 	PageviewRecords int64
@@ -105,17 +113,30 @@ func (s *Store) analyticsData(ctx context.Context, site Site, startDate, endDate
 		return PublicAnalyticsData{}, err
 	}
 	result := PublicAnalyticsData{SiteID: site.ID, SiteName: site.Name, StartDate: startDate, EndDate: endDate}
+	// Summary counts cover the entire range, independently of the top lists.
 	if err := s.DB.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(pageviews), 0), COALESCE(SUM(unique_visitors), 0)
-		FROM daily_aggregates
-		WHERE site_id = ? AND local_date BETWEEN ? AND ?
-		  AND dimension_kind = 'overall' AND dimension_value = '*'
-	`, siteID, startDate, endDate).Scan(&result.Pageviews, &result.UniqueVisitors); err != nil {
-		return PublicAnalyticsData{}, fmt.Errorf("read Public Analytics totals: %w", err)
+		SELECT COUNT(DISTINCT CASE WHEN dimension_kind='country' AND dimension_value != 'unknown' THEN dimension_value END),
+		       COALESCE(SUM(CASE WHEN dimension_kind='country' AND dimension_value != 'unknown' THEN pageviews END),0),
+		       COUNT(DISTINCT CASE WHEN dimension_kind='path' THEN dimension_value END)
+		FROM daily_aggregates WHERE site_id=? AND local_date BETWEEN ? AND ?
+		  AND (dimension_kind='country' OR (? AND dimension_kind='path'))
+	`, siteID, startDate, endDate, includePaths).Scan(&result.CountryCount, &result.CountryPV, &result.PathCount); err != nil {
+		return PublicAnalyticsData{}, fmt.Errorf("read Analytics coverage: %w", err)
 	}
-	result.Daily, err = s.readDailyMetrics(ctx, siteID, startDate, endDate)
+	if err := s.DB.QueryRowContext(ctx, `SELECT window_days FROM site_deduplication_rules
+		WHERE site_id=? AND effective_date<=? ORDER BY effective_date DESC LIMIT 1`, siteID, endDate).Scan(&result.WindowDays); err != nil && err != sql.ErrNoRows {
+		return PublicAnalyticsData{}, fmt.Errorf("read visitor window: %w", err)
+	}
+	daily, err := s.readDailyMetrics(ctx, siteID, startDate, endDate)
 	if err != nil {
 		return PublicAnalyticsData{}, err
+	}
+	result.ActiveDays = len(daily)
+	result.Daily = calendarDays(startDate, endDate, daily)
+	for _, day := range daily {
+		result.MaxDailyPV = max(result.MaxDailyPV, day.Pageviews)
+		result.Pageviews += day.Pageviews
+		result.UniqueVisitors += day.UniqueVisitors
 	}
 	for _, target := range []struct {
 		kind string
@@ -132,13 +153,21 @@ func (s *Store) analyticsData(ctx context.Context, site Site, startDate, endDate
 		}
 		*target.out = items
 	}
-	result.Cities, err = s.readCityMetrics(ctx, siteID, startDate, endDate)
+	observations, err := s.rangeCities(ctx, siteID, startDate, endDate)
 	if err != nil {
 		return PublicAnalyticsData{}, err
 	}
-	result.MapPoints, err = s.readRangeMapPoints(ctx, siteID, startDate, endDate)
-	if err != nil {
-		return PublicAnalyticsData{}, err
+	cities := mergeCities(observations, false)
+	result.CityCount = len(cities)
+	for _, point := range cities {
+		result.CityPV += point.Pageviews
+		if len(result.Cities) < 12 {
+			result.Cities = append(result.Cities, AnalyticsMetric{Value: point.CountryCode + "|" + point.RegionCode + "|" + point.City, Pageviews: point.Pageviews, UniqueVisitors: point.UniqueVisitors})
+		}
+	}
+	result.MapPoints = mergeCities(observations, true)
+	for _, point := range result.MapPoints {
+		result.MappedPV += point.Pageviews
 	}
 	if includePaths {
 		result.Paths, err = s.readDimensionMetrics(ctx, siteID, startDate, endDate, "path")
@@ -179,6 +208,14 @@ func (s *Store) readDeduplicationRuleChanges(ctx context.Context, siteID, startD
 }
 
 func (s *Store) readRangeMapPoints(ctx context.Context, siteID, startDate, endDate string) ([]MapPoint, error) {
+	observations, err := s.rangeCities(ctx, siteID, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	return mergeCities(observations, true), nil
+}
+
+func (s *Store) rangeCities(ctx context.Context, siteID, startDate, endDate string) ([]cityObservation, error) {
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT a.dimension_value, g.latitude, g.longitude, SUM(a.pageviews), SUM(a.unique_visitors)
 		FROM daily_aggregates AS a
@@ -198,7 +235,7 @@ func (s *Store) readRangeMapPoints(ctx context.Context, siteID, startDate, endDa
 	if err != nil {
 		return nil, fmt.Errorf("read date-range map points: %w", err)
 	}
-	return mergeCities(observations, true), nil
+	return observations, nil
 }
 
 func analyticsDates(timezone, startDate, endDate string) (string, string, error) {
@@ -278,35 +315,20 @@ func (s *Store) readDimensionMetrics(ctx context.Context, siteID, startDate, end
 	return result, nil
 }
 
-func (s *Store) readCityMetrics(ctx context.Context, siteID, startDate, endDate string) ([]AnalyticsMetric, error) {
-	rows, err := s.DB.QueryContext(ctx, `
-		SELECT a.dimension_value, g.latitude, g.longitude, SUM(a.pageviews), SUM(a.unique_visitors)
-		FROM daily_aggregates AS a
-		LEFT JOIN geo_locations AS g
-		  ON g.site_id = a.site_id AND g.dimension_kind = a.dimension_kind
-		 AND g.dimension_value = a.dimension_value
-		WHERE a.site_id = ? AND a.local_date BETWEEN ? AND ? AND a.dimension_kind = 'city'
-		GROUP BY a.dimension_value, g.latitude, g.longitude
-		ORDER BY SUM(a.pageviews) DESC, a.dimension_value
-	`, siteID, startDate, endDate)
-	if err != nil {
-		return nil, fmt.Errorf("read city Analytics metrics: %w", err)
+// The aggregate keys are already calendar dates in the site's time zone.
+func calendarDays(start, end string, rows []DailyMetric) []DailyMetric {
+	first, _ := time.Parse(time.DateOnly, start)
+	last, _ := time.Parse(time.DateOnly, end)
+	days := make([]DailyMetric, 0, len(rows))
+	for date := first; !date.After(last); date = date.AddDate(0, 0, 1) {
+		day := DailyMetric{Date: date.Format(time.DateOnly)}
+		if len(rows) > 0 && rows[0].Date == day.Date {
+			day = rows[0]
+			rows = rows[1:]
+		}
+		days = append(days, day)
 	}
-	defer rows.Close()
-	observations, err := scanCityObservations(rows)
-	if err != nil {
-		return nil, fmt.Errorf("read city Analytics metrics: %w", err)
-	}
-	merged := mergeCities(observations, false)
-	if len(merged) > 12 {
-		merged = merged[:12]
-	}
-	result := make([]AnalyticsMetric, 0, len(merged))
-	for _, point := range merged {
-		result = append(result, AnalyticsMetric{Value: point.CountryCode + "|" + point.RegionCode + "|" + point.City,
-			Pageviews: point.Pageviews, UniqueVisitors: point.UniqueVisitors})
-	}
-	return result, nil
+	return days
 }
 
 type PageviewRecord struct {

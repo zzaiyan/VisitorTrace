@@ -1,0 +1,13 @@
+{{define "settings-service"}}
+<section class="section-block" id="configuration">
+  <div class="section-heading"><div><p class="eyebrow">Service</p><h2>{{t "service_configuration"}}</h2><p class="subhead">{{t "settings_service_summary"}}</p></div></div>
+  <form method="post" action="{{appPath "/admin/settings/service"}}" class="configuration-form" data-auth-level="password" data-auth-title="{{t "save_service_settings"}}" data-auth-message="{{t "save_settings_help"}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="configuration-group">
+      <div class="configuration-group-heading"><h3>{{t "public_access"}}</h3><p>{{t "base_url_help"}}</p></div>
+      <div class="configuration-fields"><label class="field"><span>{{t "base_url"}}</span><input type="url" name="base_url" value="{{.BaseURL}}" placeholder="https://stats.example.com/visitortrace" autocomplete="url"><small>{{t "base_url_effective"}} <code>{{.EffectiveBaseURL}}</code></small></label></div>
+    </div>
+    <div class="configuration-actions"><span>{{t "settings_service_effect"}}</span><noscript><label class="field"><span>{{t "administrator_password"}}</span><input type="password" name="password" autocomplete="current-password" required></label></noscript><button class="button primary" type="submit">{{t "save_service_settings"}}</button></div>
+  </form>
+</section>
+{{end}}
