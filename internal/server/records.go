@@ -384,6 +384,11 @@ func siteInList(sites []store.Site, siteID string) bool {
 }
 
 func pageviewCSVRow(record store.PageviewRecord) []string {
+	// Only replace a historical spelling when the place index recognizes it.
+	// CSV codes and raw unmatched values remain suitable for round trips.
+	if city := recordLocation(record).City; city != "" {
+		record.City = city
+	}
 	latitude, longitude := "", ""
 	if record.Latitude.Valid {
 		latitude = strconv.FormatFloat(record.Latitude.Float64, 'f', 6, 64)

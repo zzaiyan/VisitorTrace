@@ -35,15 +35,15 @@ make build
 
 ## 安装发布版
 
-正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.7.0` 的 AMD64 版本：
+正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.7.1` 的 AMD64 版本：
 
 ```sh
-grep ' visitortrace-0.7.0-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.7.0-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.7.1-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.7.1-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-实际安装时将 `0.7.0` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
+实际安装时将 `0.7.1` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
 
 ## 初始化
 
@@ -354,6 +354,8 @@ VisitorTrace 在启动时检查，并每 24 小时再次检查。DB-IP 与 IP2Lo
 
 已有安装不需要重新执行 `init` 即可切换后端：进入“管理员设置 > GeoIP”，按需填写新凭证并保存配置，然后从“维护与更新”页底部主动重启。此前保存的凭证会留在受保护配置中，以供后续切换使用。手动更新模式下，现有数据集的离线下载源和凭证变更可供下一次手动检查直接使用。
 
+切换界面语言时，地名保持英文。未能可靠匹配的非拉丁文字地名保留原值，界面仅显示可确认的上级地区，不生成新坐标。按城市搜索或筛选时输入英文城市名，无需附加省名。同名城市可用国家和地区代码进一步区分。明细 CSV 使用可识别的英文城市名，无法匹配时保留原值。聚合 CSV 沿用原有维度键。
+
 GeoIP 不可用时，服务仍可启动并显示已有聚合与底图，但 `/health/ready` 返回不可用，新 Pageview 不会获得地理位置。地图悬浮提示、后台预览和 访客概览 的定位来源说明共用一次“IP geolocation by”，并列显示当前生效方案中的国内外主服务及交叉校验主服务；备用库不列出。DB-IP 特有的区县层级清理仅用于 DB-IP。各来源返回的城市名称会匹配内置的全局地名索引，常见中英文别名使用一致英文名称；一级行政区名称会解析为标准代码，只有城市的记录也可补齐可用代码。未匹配名称保留原样。城市统计和地图标记会按该索引归一化名称；只有参与合并的记录均有坐标，且任意两点相距不超过 80 公里，才合为一个城市。地图采用访问量最多的位置作为标记坐标；无坐标的分组不会绕过距离校验。同名但相距较远的城市保持独立。城市 UV 由各位置分组的已有计数相加，同一访客跨定位源或位置分组时可能重复计数；已清理原始记录的历史 UV 无法回溯精确去重。
 
 ## 备份与恢复
@@ -447,7 +449,7 @@ visitortrace update apply --config "$HOME/.config/visitortrace/config.json"
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.0-linux-amd64 \
+  --binary ./visitortrace-0.7.1-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

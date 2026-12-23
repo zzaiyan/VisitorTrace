@@ -35,15 +35,15 @@ make build
 
 ## Install a Release
 
-GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.7.0` on AMD64:
+GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.7.1` on AMD64:
 
 ```sh
-grep ' visitortrace-0.7.0-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.7.0-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.7.1-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.7.1-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-Replace `0.7.0` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
+Replace `0.7.1` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
 
 ## Initialize
 
@@ -354,6 +354,8 @@ The account credentials are secrets. Keep the configuration at mode `0600`, rest
 
 Existing installations can switch providers without rerunning `init`: use **Administrator Settings > GeoIP**, enter new credentials when required, save, and restart manually from Maintenance and updates. Previously saved credentials remain in the protected configuration for later reuse. In **Manual only** mode, changes to the current local dataset download sources and credentials are available on the next manual check without a restart.
 
+The interface uses English place names in every language. Unrecognized non-Latin labels stay in the original record. The display falls back to a known subdivision or country, with no new map coordinates. When searching or filtering by city, use the English name without the subdivision suffix. The separate country and region code fields distinguish namesakes. Record CSV exports use the recognized city name or the original value if unresolved. Aggregate CSV exports retain their original dimension keys.
+
 Without GeoIP, the service can still start and render existing aggregates and the basemap, but `/health/ready` remains unavailable and new Pageviews receive no geographic location. The map hover details, Admin previews, and Visitor Overview show one “IP geolocation by” label followed by the domestic and foreign primary services in the active preset, including cross-checking primaries. Standby databases are omitted. DB-IP's district-level cleanup is specific to DB-IP. City labels from every source are matched against a built-in global place-name index, so common Chinese and English aliases use consistent English names; first-level region labels resolve to standard codes, and a city-only result can supply its available region code. Unmatched labels keep their original spelling. Groups merge only when every pair of contributing coordinates is at most 80 km apart; groups without coordinates do not bypass this check. Distant namesakes remain separate, and a merged marker uses the location with the most Pageviews. City UV is the sum of existing location-group counts, so a visitor seen across providers or location groups may be counted more than once. UV in historical aggregates whose records were removed cannot be deduplicated exactly.
 
 ## Backup and Restore
@@ -447,7 +449,7 @@ When a release binary has already been downloaded manually, use the repository s
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.0-linux-amd64 \
+  --binary ./visitortrace-0.7.1-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

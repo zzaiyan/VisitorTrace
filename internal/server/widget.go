@@ -23,6 +23,7 @@ type widgetFrameData struct {
 	Attribution    string
 	PageviewsLabel string
 	VisitorsLabel  string
+	UnknownLabel   string
 	Width          int
 	Height         int
 	SVG            template.HTML
@@ -103,6 +104,7 @@ func (s *Server) renderWidgetFrame(configuredSite store.Site, width, height int,
 		Attribution:    attributionText,
 		PageviewsLabel: translate(language, "pageviews"),
 		VisitorsLabel:  translate(language, "unique_visitors"),
+		UnknownLabel:   translate(language, "unknown"),
 		Width:          width,
 		Height:         height,
 		SVG:            inlineSVG,

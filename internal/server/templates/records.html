@@ -28,7 +28,7 @@
         <span class="filter-caption">
           {{with .Filters.Path}}{{.}}{{end}}{{with .Filters.Hostname}}{{.}}{{end}}
           {{with .Filters.Browser}}{{.}}{{end}}{{with .Filters.OS}}{{.}}{{end}}
-          {{with .Filters.Country}}{{.}}{{end}} {{with .Filters.Region}}{{.}}{{end}} {{with .Filters.City}}{{.}}{{end}}
+          {{with .Filters.Country}}{{.}}{{end}} {{with .Filters.Region}}{{.}}{{end}} {{filterCityLabel .Filters}}
         </span>
         {{end}}
       </summary>
@@ -42,7 +42,7 @@
         <label class="field"><span>{{t "visitor_digest"}}</span><input type="text" name="digest" value="{{.Filters.Digest}}" spellcheck="false"></label>
         <label class="field"><span>{{t "country_code"}}</span><input type="text" name="country" value="{{.Filters.Country}}"></label>
         <label class="field"><span>{{t "region_code"}}</span><input type="text" name="region" value="{{.Filters.Region}}"></label>
-        <label class="field"><span>{{t "city"}}</span><input type="text" name="city" value="{{.Filters.City}}"></label>
+        <label class="field"><span>{{t "city"}}</span><input type="text" name="city" value="{{.Filters.City}}" data-filter-label="{{filterCityLabel .Filters}}"></label>
         <label class="field"><span>{{t "browsers"}}</span><input type="text" name="browser" value="{{.Filters.Browser}}"></label>
         <label class="field"><span>{{t "operating_systems"}}</span><input type="text" name="os" value="{{.Filters.OS}}"></label>
         <label class="field"><span>{{t "per_page"}}</span><select name="limit"><option value="50" {{if eq .Filters.Limit 50}}selected{{end}}>50</option><option value="100" {{if eq .Filters.Limit 100}}selected{{end}}>100</option><option value="200" {{if eq .Filters.Limit 200}}selected{{end}}>200</option></select></label>

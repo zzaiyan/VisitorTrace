@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/zzaiyan/VisitorTrace/internal/geoip"
 	"github.com/zzaiyan/VisitorTrace/internal/store"
 )
 
@@ -103,12 +104,13 @@ func Render(data store.PublicMapData, options Options) ([]byte, error) {
 		}
 		x := mapLongitude(point.Longitude, options.Width)
 		y := (mapMaxLatitude - point.Latitude) / (mapMaxLatitude - mapMinLatitude) * float64(mapHeight)
-		name := point.City
-		if name == "" {
-			name = point.CountryCode
-		}
+		place := geoip.EnglishPlace(point.CountryCode, point.RegionCode, point.City)
+		name := place.CityLabel("Unknown")
+		// Coordinates stay on the original observation. Keep the city field
+		// empty when only a parent is known, including in embedded widgets.
+		label := place.CityLabel("")
 		tooltip := fmt.Sprintf("%s: %s Pageviews, %s Unique Visitors", name, formatCount(point.Pageviews), formatCount(point.UniqueVisitors))
-		fmt.Fprintf(&output, "<g class=\"visitortrace-marker\" tabindex=\"0\" role=\"link\" aria-label=\"%s\" data-city=\"%s\" data-country=\"%s\" data-pv=\"%d\" data-uv=\"%d\"><title>%s</title><circle cx=\"%s\" cy=\"%s\" r=\"%s\" fill=\"#%s\" fill-opacity=\"0.78\" stroke=\"#ffffff\" stroke-width=\"0.6\"/></g>", html.EscapeString(tooltip), html.EscapeString(name), html.EscapeString(point.CountryCode), point.Pageviews, point.UniqueVisitors, html.EscapeString(tooltip), format(x), format(y), format(radius), options.Marker)
+		fmt.Fprintf(&output, "<g class=\"visitortrace-marker\" tabindex=\"0\" role=\"link\" aria-label=\"%s\" data-city=\"%s\" data-label=\"%s\" data-country=\"%s\" data-pv=\"%d\" data-uv=\"%d\"><title>%s</title><circle cx=\"%s\" cy=\"%s\" r=\"%s\" fill=\"#%s\" fill-opacity=\"0.78\" stroke=\"#ffffff\" stroke-width=\"0.6\"/></g>", html.EscapeString(tooltip), html.EscapeString(place.City), html.EscapeString(label), html.EscapeString(point.CountryCode), point.Pageviews, point.UniqueVisitors, html.EscapeString(tooltip), format(x), format(y), format(radius), options.Marker)
 	}
 	output.WriteString("</g></g></g>")
 	footerTop := options.Height - footerHeight

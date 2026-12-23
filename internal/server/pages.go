@@ -242,7 +242,13 @@ func (s *Server) pageFuncs(r *http.Request, lang string) template.FuncMap {
 			return value
 		},
 		"geoLabel":       func(value string) string { return geoLabel(lang, value) },
-		"recordLocation": func(record store.PageviewRecord) recordPlace { return recordLocation(lang, record) },
+		"recordLocation": recordLocation,
+		"filterCityLabel": func(v recordFilterValues) string {
+			if v.City == "" {
+				return ""
+			}
+			return geoip.EnglishPlace(v.Country, v.Region, v.City).CityLabel(translate(lang, "unknown"))
+		},
 		"recordsURL": func(a store.PublicAnalyticsData, kind, value string) string {
 			path := recordLink(a, kind, value)
 			if path == "" {
@@ -953,10 +959,10 @@ func analyticsChartJSON(analytics store.PublicAnalyticsData, lang string) (templ
 func analyticsChartPoints(points []store.MapPoint, lang string) []analyticsChartPoint {
 	result := make([]analyticsChartPoint, 0, len(points))
 	for _, point := range points {
-		name := cityDisplayName(lang, point.CountryCode, point.RegionCode, point.City)
-		if name == "" {
+		if point.City == "" {
 			continue
 		}
+		name := geoip.EnglishPlace(point.CountryCode, point.RegionCode, point.City).CityLabel(translate(lang, "unknown"))
 		result = append(result, analyticsChartPoint{Name: name, Lon: point.Longitude, Lat: point.Latitude, PV: point.Pageviews, UV: point.UniqueVisitors})
 	}
 	return result
@@ -1131,17 +1137,6 @@ func splitLines(value string) []string {
 		}
 	}
 	return result
-}
-
-func geoLabel(lang, value string) string {
-	if value == "unknown" || value == "" {
-		return translate(lang, "unknown")
-	}
-	parts := strings.Split(value, "|")
-	if len(parts) == 3 {
-		return cityDisplayName(lang, parts[0], parts[1], parts[2])
-	}
-	return value
 }
 
 func formatBytes(input any) string {

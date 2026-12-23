@@ -88,6 +88,7 @@ export function showFilters() {
     tag.href = next.href;
     const label = field.labels[0].querySelector("span").textContent;
     const value =
+      field.dataset.filterLabel ||
       field.selectedOptions?.[0]?.textContent ||
       field.value.replace(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}).*$/, "$1 $2");
     const text = ["ip", "digest"].includes(key) ? label : label + " · " + value;

@@ -39,7 +39,7 @@
   <section class="public-ranks" aria-label="{{t "recent_geo"}}">
     <div class="data-panel">
       <h2>{{t "countries_regions"}}</h2>
-      <ol>{{range .Analytics.Countries}}<li><span data-country="{{.Value}}">{{if eq .Value "unknown"}}{{t "unknown"}}{{else}}{{.Value}}{{end}}</span><meter min="0" max="{{$.Analytics.Pageviews}}" value="{{.Pageviews}}"></meter><strong>{{.Pageviews}} PV</strong></li>{{else}}<li>{{t "no_data"}}</li>{{end}}</ol>
+      <ol>{{range .Analytics.Countries}}<li><span>{{geoLabel .Value}}</span><meter min="0" max="{{$.Analytics.Pageviews}}" value="{{.Pageviews}}"></meter><strong>{{.Pageviews}} PV</strong></li>{{else}}<li>{{t "no_data"}}</li>{{end}}</ol>
     </div>
     <div class="data-panel">
       <h2>{{t "cities"}}</h2>

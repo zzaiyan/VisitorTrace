@@ -4,6 +4,11 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.7.1 - 2026-12-23
+
+- Keep place names in English across Chinese, English and Japanese records, rankings, maps and widgets. Qualify namesakes where possible. Controls, unknown locations and precision hints still follow the interface language.
+- Keep unmatched source values and show only the known parent location when needed. Search and filters recognize indexed legacy city aliases. No configuration change, database migration or historical lookup is required.
+
 ## 0.7.0 - 2026-12-23
 
 **Upgrading from 0.6.0** — Back up before updating. The database stays on schema 13. No configuration changes or historical location lookups are required.
