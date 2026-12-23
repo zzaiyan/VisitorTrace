@@ -1,3 +1,4 @@
+import { reveal, showFilters } from "./interaction.js";
 import { trackOverview } from "./self-tracking.js";
 
 // Keep hash links and ordinary forms usable when JavaScript is disabled.
@@ -15,7 +16,9 @@ function showSection(hash) {
   for (const link of links) {
     const panel = document.getElementById(link.hash.slice(1));
     if (!panel) continue;
+    const entering = panel.hidden && link === current;
     panel.hidden = link !== current;
+    if (entering) reveal(panel);
     if (link === current) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   }
@@ -37,6 +40,7 @@ function initialize() {
     }
   }
   showSection(location.hash);
+  showFilters();
   const switcher = document.querySelector("[data-week-switch]");
   if (switcher) switcher.hidden = false;
 }

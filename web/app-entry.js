@@ -1,4 +1,5 @@
 import "./auth-dialog.js";
+import { pendingView, selectedBox, finishView, installDisclosures } from "./interaction.js";
 import { installConsole } from "./console.js";
 
 // VisitorTrace application navigation.
@@ -19,13 +20,15 @@ import { installConsole } from "./console.js";
   if (!window.fetch || !window.DOMParser || !window.AbortController || typeof window.CustomEvent !== "function") return;
   window.__vtNavInstalled = true;
   installConsole();
+  installDisclosures();
 
   window.history.scrollRestoration = "manual";
 
   var currentURL = window.location.href;
   var activeRequest = null;
   var scrollStampTimer = null;
-  var lastTriggerHref = null;
+  var pendingRead = null;
+  var comparePeriods = false;
   var busyButton = null;
 
   function absoluteURL(value) {
@@ -66,8 +69,8 @@ import { installConsole } from "./console.js";
   }
 
   function flushScrollStamp() {
-    if (scrollStampTimer === null) return;
-    window.clearTimeout(scrollStampTimer);
+    // Capture the viewport even if the scroll event is still queued.
+    if (scrollStampTimer !== null) window.clearTimeout(scrollStampTimer);
     stampScrollNow();
   }
 
@@ -77,6 +80,9 @@ import { installConsole } from "./console.js";
     if (activeRequest) activeRequest.abort();
     var request = new AbortController();
     activeRequest = request;
+    pendingRead = init.method ? null : request;
+    const clear = pendingRead ? pendingView(options.trigger) : null;
+    if (clear) request.signal.addEventListener("abort", clear, { once: true });
     init.signal = request.signal;
     init.credentials = "same-origin";
     init.headers = { Accept: "text/html" };
@@ -126,6 +132,11 @@ import { installConsole } from "./console.js";
         // A POST target cannot be replayed over GET; reload the current page.
         if (init.method === "POST") window.location.reload();
         else window.location.href = target;
+      }).finally(() => {
+        if (request !== activeRequest) return;
+        clear?.();
+        pendingRead = null;
+        activeRequest = null;
       });
   }
 
@@ -151,14 +162,22 @@ import { installConsole } from "./console.js";
     document.documentElement.lang = incoming.documentElement.lang;
     syncStylesheets(incoming);
 
+    var previousBox = options.range && selectedBox();
     document.dispatchEvent(new CustomEvent("vt:before-swap"));
 
     // Adopt the rendered body and re-create <script> elements: imported
     // scripts never execute on their own, so page bootstrapping re-runs.
     var body = document.body;
     var previousActive = document.activeElement;
-    var triggerHref = lastTriggerHref;
-    lastTriggerHref = null;
+    var triggerHref = options.trigger?.href;
+    const fieldName = previousActive?.closest("form.records-filter, .custom-range") && previousActive.name;
+    const compare = document.querySelector("[data-compare]");
+    // All-history reports have no comparison control. Restore the preference
+    // when returning to a bounded period for the same site.
+    if (finalURL.pathname !== absoluteURL(currentURL).pathname) comparePeriods = false;
+    else if (compare) comparePeriods = compare.checked;
+    const nextCompare = incoming.querySelector("[data-compare]");
+    if (nextCompare) nextCompare.checked = comparePeriods;
     // A login, language change or subpath switch also changes dialog metadata.
     for (const key of Object.keys(body.dataset)) delete body.dataset[key];
     Object.assign(body.dataset, incoming.body.dataset);
@@ -167,19 +186,24 @@ import { installConsole } from "./console.js";
     Array.prototype.forEach.call(incoming.body.childNodes, function (node) {
       body.appendChild(document.importNode(node, true));
     });
-    rerunScripts(body);
 
     var scroll = typeof options.scroll === "number" ? options.scroll : 0;
     var historyURL = options.url || finalURL.href;
     if (options.history === "push") window.history.pushState({ vtScroll: scroll }, "", historyURL);
     else window.history.replaceState({ vtScroll: scroll }, "", historyURL);
     currentURL = historyURL;
+    rerunScripts(body);
     document.dispatchEvent(new CustomEvent("vt:after-swap"));
 
     var anchor = finalURL.hash ? document.getElementById(finalURL.hash.slice(1)) : null;
     if (anchor && !document.querySelector(".site-section-nav")) anchor.scrollIntoView();
     else window.scrollTo(0, scroll);
-    restoreFocus(previousActive, triggerHref);
+    const field = fieldName && document.querySelector("form.records-filter, .custom-range form")?.elements.namedItem(fieldName);
+    if (field && field.getClientRects().length) field.focus({ preventScroll: true });
+    else restoreFocus(previousActive, triggerHref);
+    finishView(options, previousBox);
+    // A quick Back then Forward can beat the debounced scroll listener.
+    if (options.paging || options.filter) stampScrollNow();
     surfaceNotices();
   }
 
@@ -252,6 +276,7 @@ import { installConsole } from "./console.js";
     Array.prototype.forEach.call(root.querySelectorAll("script"), function (existing) {
       // The navigation bundle is installed once per document.
       if (existing.src && existing.src === currentAppURL) return;
+      if (existing.src && existing.src === window.__vtAnalyticsURL) return;
       var fresh = document.createElement("script");
       Array.prototype.forEach.call(existing.attributes, function (attribute) {
         fresh.setAttribute(attribute.name, attribute.value);
@@ -280,6 +305,7 @@ import { installConsole } from "./console.js";
     var anchor = event.target.closest("a[href]");
     if (!anchor || optedOut(anchor)) return;
     if (anchor.closest(".site-section-nav")) {
+      pendingRead?.abort();
       event.preventDefault();
       if (anchor.hash !== location.hash) {
         flushScrollStamp();
@@ -293,14 +319,25 @@ import { installConsole } from "./console.js";
     if (anchor.hasAttribute("download")) return;
     if (anchor.relList && anchor.relList.contains("external")) return;
     var url = absoluteURL(anchor.href);
-    if (!navigable(url) || sameDocument(url)) return;
+    if (!navigable(url)) return;
+    const range = anchor.closest(".range-nav");
+    const clear = anchor.matches(".records-filter-section .text-link");
+    if (range && anchor.hasAttribute("aria-current")) {
+      event.preventDefault();
+      pendingRead?.abort();
+      return;
+    }
+    if (sameDocument(url) && !clear) return;
     // In-page section anchors survive query changes on the same path.
     if (!url.hash && window.location.hash && url.pathname === window.location.pathname) url.hash = window.location.hash;
     event.preventDefault();
     flushScrollStamp();
-    lastTriggerHref = url.href;
     var samePath = url.pathname === window.location.pathname;
-    goTo(url, { history: "push", scroll: samePath ? window.scrollY : 0 });
+    goTo(url, {
+      history: sameDocument(url) ? "replace" : "push", scroll: samePath ? window.scrollY : 0,
+      trigger: anchor, range: !!range, newPage: !samePath,
+      paging: !!anchor.closest(".pagination"), filter: clear || !!anchor.closest(".filter-tags"),
+    });
   });
 
   document.addEventListener("submit", function (event) {
@@ -321,7 +358,10 @@ import { installConsole } from "./console.js";
       action.search = params.toString();
       event.preventDefault();
       flushScrollStamp();
-      goTo(action, { history: "push", scroll: window.scrollY });
+      goTo(action, {
+        history: sameDocument(action) ? "replace" : "push", scroll: window.scrollY,
+        trigger: event.submitter, filter: form.matches(".records-filter"), range: !!form.closest(".custom-range"),
+      });
     } else if (form.hasAttribute("data-vt-nav")) {
       // Opt-in POST submissions follow the PRG redirect and swap in place;
       // forms that restart the process or upload files stay full-page.
@@ -338,6 +378,9 @@ import { installConsole } from "./console.js";
   });
 
   window.addEventListener("popstate", function (event) {
+    pendingRead?.abort();
+    clearTimeout(scrollStampTimer);
+    scrollStampTimer = null;
     var target = absoluteURL(window.location.href);
     if (differsOnlyByHash(absoluteURL(currentURL), target)) {
       // Same-document hash navigation was handled natively.
@@ -428,11 +471,6 @@ import { installConsole } from "./console.js";
     const field = event.target;
     const form = field.form;
     if (!form) return;
-    if (form.closest(".custom-range")) {
-      const { start, end } = form.elements;
-      end.min = start.value;
-      start.max = end.value;
-    }
     if (!form.matches(".records-filter")) return;
     const local = form.querySelector(".local-dates");
     if (local && (field.name === "period" || field.name === "site_id")) {

@@ -1,0 +1,360 @@
+/* Keep controls live while an earlier request is being superseded. */
+main[aria-busy="true"]::before {
+  content: "";
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: request-progress 1.5s ease-out 90ms both;
+}
+@keyframes request-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
+:is(.side-nav, .language-nav, .range-nav, .settings-jump, .pagination, .filter-tags) a,
+.switcher button,
+.map-control,
+.button,
+.text-link,
+.compare-toggle,
+:is(.mobile-detail, .advanced, .custom-range) summary {
+  touch-action: manipulation;
+  transition:
+    color 120ms,
+    background-color 120ms,
+    border-color 120ms,
+    box-shadow 120ms,
+    scale 100ms;
+}
+:is(.side-nav, .language-nav, .range-nav, .settings-jump, .pagination, .filter-tags) a:active,
+:is(.switcher button, .map-control, .button, .compare-toggle):active {
+  scale: 0.97;
+}
+:is(.side-nav, .language-nav, .range-nav, .settings-jump) a:focus-visible,
+.map-control:focus-visible {
+  outline: 2px solid #978efc;
+  outline-offset: -2px;
+}
+.is-pending {
+  cursor: progress;
+  box-shadow: inset 0 0 0 2px #9891f7 !important;
+}
+.range-nav {
+  isolation: isolate;
+  position: relative;
+}
+.range-nav a {
+  position: relative;
+  white-space: nowrap;
+}
+.range-nav a:not([aria-current]):hover,
+.switcher button[aria-pressed="false"]:hover {
+  color: var(--accent-strong);
+  background: #ffffff85;
+  box-shadow: none;
+}
+.range-nav a[aria-current]:has(.range-slide) {
+  background: none;
+  box-shadow: none;
+  transition: none;
+}
+.range-slide {
+  position: absolute;
+  inset: 0;
+  background: white;
+  border-radius: inherit;
+  box-shadow: 0 1px 4px #3446801c;
+  transform-origin: left;
+  z-index: -1;
+  pointer-events: none;
+}
+@supports selector(details::details-content) {
+  .date-tools .custom-range {
+    display: contents;
+  }
+}
+.custom-range::details-content {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.custom-range:not([open])::details-content {
+  display: none;
+}
+.custom-range summary,
+.mobile-detail summary,
+.advanced summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+}
+:is(.custom-range, .mobile-detail, .advanced) summary::-webkit-details-marker {
+  display: none;
+}
+:is(.custom-range, .mobile-detail, .advanced) summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.7px 1.7px 0;
+  rotate: -45deg;
+  transition: rotate 150ms ease;
+}
+:is(.custom-range, .mobile-detail, .advanced)[open] > summary::before {
+  rotate: 45deg;
+}
+.custom-range[open] summary,
+.custom-range summary:hover {
+  background: var(--tint);
+  border-color: #c7c4fa;
+  color: var(--accent-strong);
+}
+.date-tools .custom-range form {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  min-width: 0;
+}
+.compare-toggle {
+  border-radius: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  min-height: 38px;
+}
+.compare-toggle input {
+  margin: 0;
+}
+.compare-toggle:hover,
+.compare-toggle:has(:checked) {
+  border-color: #c7c4fa;
+  background: var(--tint);
+  color: var(--accent-strong);
+}
+.compare-toggle:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+.trend-panel .section-heading {
+  margin-top: 0;
+}
+.report-totals > div {
+  min-height: 128px;
+}
+.report-grid tbody tr,
+.record-list tr {
+  transition: background-color 120ms;
+}
+.report-grid tbody tr:is(.chart-active, :focus-within, :hover),
+.record-list tr:focus-within {
+  background: var(--tint);
+}
+.report-grid td a {
+  display: block;
+}
+.interactive-map-shell .map-controls {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: #ffffffed;
+  border-radius: 11px;
+  box-shadow: 0 2px 6px #161d3614;
+}
+.interactive-map-shell .map-control {
+  width: 38px;
+  height: 38px;
+  font:
+    500 21px/1 system-ui,
+    sans-serif;
+  color: var(--accent-strong);
+  border: none;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.map-control + .map-control {
+  border-left: 1px solid var(--line);
+}
+.map-control svg {
+  width: 17px;
+  height: 17px;
+}
+.interactive-map-shell .map-control:is(:hover, :focus-visible) {
+  background: var(--tint);
+}
+.interactive-map-shell .map-control:active {
+  background: #dad7ff;
+}
+
+.result-heading {
+  scroll-margin-top: 22px;
+  outline: none;
+}
+.result-heading > div,
+.filter-tags,
+.filter-tags a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.result-heading .muted {
+  font-size: 12px;
+}
+.result-heading .pagination {
+  margin: 0;
+  gap: 8px;
+  min-height: auto;
+}
+.result-heading .pagination span:empty {
+  display: none;
+}
+.result-heading .pagination a {
+  min-height: 36px;
+  padding: 0 11px;
+}
+.pagination span:first-child a::before {
+  content: "←";
+}
+.pagination span:last-child a::after {
+  content: "→";
+}
+.advanced summary {
+  width: fit-content;
+  max-width: 100%;
+}
+.advanced summary:hover,
+.mobile-detail summary:hover {
+  color: var(--accent-strong);
+}
+.mobile-detail summary {
+  padding: 6px 8px;
+  border-radius: 8px;
+  width: fit-content;
+}
+.mobile-detail details[open] summary,
+.mobile-detail summary:hover {
+  background: var(--tint);
+}
+.mobile-detail dl {
+  margin-top: 8px;
+  box-shadow: var(--shadow);
+}
+.filter-tags {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 8px;
+}
+.records-filter-section:has(.filter-tags) .filter-caption {
+  display: none;
+}
+.filter-tags a {
+  font-size: 12px;
+  color: var(--accent-strong);
+  background: var(--tint);
+  padding: 6px 11px;
+  text-decoration: none;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  min-height: 34px;
+}
+.filter-tags a::after {
+  content: "×";
+  font-size: 17px;
+  line-height: 1;
+}
+.filter-tags a:hover {
+  background: #dedbfd;
+}
+
+@media (max-width: 760px) {
+  .range-nav {
+    min-width: 0;
+  }
+  .range-nav a:focus-visible {
+    outline-offset: -2px;
+  }
+  .filter-tags {
+    gap: 6px;
+  }
+  .mobile-detail details::details-content {
+    max-width: 100%;
+  }
+  .range-nav a {
+    padding: 10px 8px;
+  }
+  .date-tools .custom-range form {
+    gap: 9px;
+  }
+  .date-tools .custom-range input {
+    min-width: 0;
+    width: 100%;
+  }
+  .report-totals > div {
+    min-height: 110px;
+  }
+  .result-heading .pagination:has(span:first-child:not(:empty) + span:not(:empty)) {
+    flex-basis: 100%;
+  }
+  .result-heading .pagination a,
+  .filter-tags a,
+  .mobile-detail summary {
+    min-height: 42px;
+  }
+  .interactive-map-shell .map-controls {
+    position: static;
+    margin: 8px auto 14px;
+    width: max-content;
+  }
+  .interactive-map-shell .map-control {
+    width: 46px;
+    height: 42px;
+  }
+  .mobile-detail dl {
+    grid-template-columns: minmax(65px, 28%) minmax(0, 1fr);
+  }
+}
+@media (max-width: 420px) {
+  .date-tools .custom-range form > button {
+    flex-basis: 100%;
+  }
+  .date-tools .range-nav {
+    flex-basis: 100%;
+  }
+  .date-tools .range-nav a {
+    flex: 1 0 auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.advanced, .mobile-detail details, .custom-range)[open] > :is(form, dl, .records-filter) {
+    animation: disclose 140ms ease-out;
+  }
+  @keyframes disclose {
+    from {
+      opacity: 0.45;
+      translate: 0 -4px;
+    }
+  }
+  @supports (interpolate-size: allow-keywords) {
+    .advanced::details-content,
+    .mobile-detail details::details-content {
+      interpolate-size: allow-keywords;
+      height: 0;
+      overflow-y: clip;
+      display: flow-root;
+      transition:
+        height 165ms ease-out,
+        content-visibility 165ms allow-discrete;
+    }
+    .advanced[open]::details-content,
+    .mobile-detail details[open]::details-content {
+      height: auto;
+    }
+  }
+}

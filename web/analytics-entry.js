@@ -44,7 +44,18 @@ const mapControlsAPI = {
     });
   },
 };
-window.VisitorTraceMapControls = mapControlsAPI;
+for (const [id, sign, factor] of [["zoom-in", "+", 1.5], ["zoom-out", "−", 1 / 1.5]]) {
+  mapControlsAPI.add({
+    id,
+    label: ({ labels }) => id === "zoom-in" ? labels.zoomIn : labels.zoomOut,
+    icon: () => document.createTextNode(sign),
+    activate: ({ chart }) => {
+      const zoom = chart.getOption().geo[0].zoom;
+      chart.dispatchAction({ type: "hideTip" });
+      chart.setOption({ geo: { zoom: Math.max(1, Math.min(12, zoom * factor)) } });
+    },
+  });
+}
 mapControlsAPI.add({
   id: "reset",
   label: (context) => context.resetLabel,
@@ -53,18 +64,30 @@ mapControlsAPI.add({
 });
 
 const chartColors = { pageviews: "#5146d8", visitors: "#cc7015" };
-const motion = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
-const dataElement = document.getElementById("analytics-data");
-const trendElement = document.getElementById("trend-chart-interactive");
-const mapElement = document.getElementById("geo-chart");
+// Keep the loaded chart library across body swaps. Mount synchronously before
+// scroll restoration, without a frame of fallback charts or duplicate observers.
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let motion;
+if (!window.__vtAnalyticsURL) {
+  window.__vtAnalyticsURL = document.currentScript?.src;
+  window.VisitorTraceMapControls = mapControlsAPI;
+  document.addEventListener("vt:after-swap", mountCharts);
+  mountCharts();
+}
 
-if (dataElement && (trendElement || mapElement)) {
+function mountCharts(event) {
+  const dataElement = document.getElementById("analytics-data");
+  const trendElement = document.getElementById("trend-chart-interactive");
+  const mapElement = document.getElementById("geo-chart");
+  if (!dataElement || (!trendElement && !mapElement) || dataElement.dataset.mounted) return;
+  dataElement.dataset.mounted = "true";
+  motion = reduced.matches || event ? 0 : 210;
+  const path = location.pathname;
   document.body.classList.add("analytics-enhancing");
   try {
     const payload = JSON.parse(dataElement.textContent || "{}");
     const labels = payload.labels || {};
     const charts = [];
-    const observedElements = [];
     let mapChart = null;
 
     if (trendElement) {
@@ -72,12 +95,12 @@ if (dataElement && (trendElement || mapElement)) {
       const comparison = document.querySelector("[data-compare]");
       const renderTrend = () => {
         const previous = comparison?.checked ? payload.previous : null;
-        trend.setOption(trendOptions(payload.daily || [], labels, payload.rules || [], previous), {notMerge:true});
+        const options = trendOptions(payload.daily || [], labels, payload.rules || [], previous);
+        trend.setOption(options, { replaceMerge: ["series"] });
       };
       renderTrend();
       comparison?.addEventListener("change", renderTrend);
       charts.push(trend);
-      observedElements.push(trendElement);
     }
     if (mapElement) {
       const map = echarts.init(mapElement, null, { renderer: "svg" });
@@ -90,13 +113,16 @@ if (dataElement && (trendElement || mapElement)) {
         options.geo.zoom = saved.zoom;
       }
       map.setOption(options);
-      installMapControls(mapElement, map, () => {
+      // Normal wheel gestures scroll the page, even over a full-width atlas.
+      mapElement.addEventListener("wheel", (event) => {
+        if (!event.ctrlKey && !event.metaKey) event.stopPropagation();
+      }, { capture: true, passive: true });
+      installMapControls(mapElement, map, labels, () => {
         map.dispatchAction({ type: "hideTip" });
         map.setOption({ geo: { center: defaultCenter.slice(), zoom: defaultZoom } }, { lazyUpdate: false });
       });
       mapChart = map;
       charts.push(map);
-      observedElements.push(mapElement);
     }
     addDimensionChart(charts, "path-chart", barOptions(payload.paths || [], labels));
     addDimensionChart(charts, "browser-chart", pieOptions(payload.browsers || [], labels));
@@ -105,26 +131,28 @@ if (dataElement && (trendElement || mapElement)) {
     document.body.classList.add("analytics-enhanced");
 
     const resize = () => {
-      charts.forEach((chart) => chart.resize());
+      for (const chart of charts) {
+        if (chart.isDisposed()) continue;
+        const el = chart.getDom();
+        if (el.clientWidth && (chart.getWidth() !== el.clientWidth || chart.getHeight() !== el.clientHeight)) chart.resize();
+      }
     };
     let observer = null;
     if ("ResizeObserver" in window) {
       observer = new ResizeObserver(resize);
-      observedElements.forEach((element) => observer.observe(element));
+      charts.forEach((chart) => observer.observe(chart.getDom()));
     } else {
       window.addEventListener("resize", resize, { passive: true });
     }
-    // AJAX navigation swaps the body and re-runs this script; release the
-    // previous run's charts and observers so nothing accumulates. The map's
-    // current view survives via a window key because the module scope does
-    // not outlive a re-run.
+    // Remember the original path even on popstate, when location already changed.
     document.addEventListener("vt:before-swap", () => {
       if (mapChart) {
         const geo = (mapChart.getOption()?.geo || [])[0];
         if (geo && Array.isArray(geo.center) && typeof geo.zoom === "number") {
-          window.__vtMapState = { path: window.location.pathname, center: geo.center.slice(), zoom: geo.zoom };
+          window.__vtMapState = { path, center: geo.center.slice(), zoom: geo.zoom };
         }
       }
+      mapControlHosts.clear();
       charts.forEach((chart) => chart.dispose());
       if (observer) observer.disconnect();
       else window.removeEventListener("resize", resize);
@@ -146,7 +174,7 @@ function savedMapState() {
   return saved;
 }
 
-function installMapControls(element, chart, reset) {
+function installMapControls(element, chart, labels, reset) {
   const container = element.parentElement?.querySelector("[data-map-controls]");
   if (!container) return;
   const host = {
@@ -154,6 +182,7 @@ function installMapControls(element, chart, reset) {
     chart,
     container,
     reset,
+    labels,
     resetLabel: container.dataset.resetLabel || "Reset map view",
     buttons: new Map(),
   };
@@ -176,7 +205,7 @@ function renderMapControl(host, definition) {
   const existing = host.buttons.get(definition.id);
   if (existing) existing.remove();
   const button = document.createElement("button");
-  const context = { chart: host.chart, element: host.element, controls: mapControlsAPI, reset: host.reset, resetLabel: host.resetLabel };
+  const context = { labels: host.labels, chart: host.chart, element: host.element, controls: mapControlsAPI, reset: host.reset, resetLabel: host.resetLabel };
   const label = typeof definition.label === "function" ? definition.label(context) : definition.label;
   button.type = "button";
   button.className = "map-control";
@@ -215,6 +244,22 @@ function addDimensionChart(charts, id, options) {
   const links = new Map(Array.from(element.closest("[data-ranking]").querySelectorAll("tr[data-value]"),
     row => [row.dataset.value, row.querySelector("a")]));
   chart.on("click", ({name}) => links.get(name)?.click());
+  chart.on("mouseover", ({ name }) => links.get(name)?.closest("tr").classList.add("chart-active"));
+  chart.on("mouseout", ({ name }) => links.get(name)?.closest("tr").classList.remove("chart-active"));
+  for (const [name, link] of links) {
+    if (!link) continue;
+    const row = link.closest("tr");
+    const dataIndex = options.series[0].type === "bar"
+      ? options.yAxis.data.indexOf(name)
+      : options.series[0].data.findIndex(item => item.name === name);
+    if (dataIndex < 0) continue;
+    const highlight = () => chart.dispatchAction({ type: "highlight", seriesIndex: 0, dataIndex });
+    const reset = () => chart.dispatchAction({ type: "downplay", seriesIndex: 0, dataIndex });
+    row.addEventListener("pointerenter", highlight);
+    row.addEventListener("pointerleave", reset);
+    link.addEventListener("focus", highlight);
+    link.addEventListener("blur", reset);
+  }
   charts.push(chart);
 }
 
@@ -224,9 +269,11 @@ function trendOptions(daily, labels, rules, previous) {
   const pageviews = dates.map((date) => byDate.get(date)?.pageviews || 0);
   const visitors = dates.map((date) => byDate.get(date)?.unique_visitors || 0);
   return {
+    animation: !reduced.matches,
     animationDuration: motion,
+    animationDurationUpdate: reduced.matches ? 0 : 170,
     color: [chartColors.pageviews, chartColors.visitors],
-    grid: { left: 40, right: 22, top: previous ? 65 : 42, bottom: daily.length > 30 ? 62 : 38 },
+    grid: { left: 40, right: 22, top: previous && innerWidth < 640 ? 78 : 42, bottom: daily.length > 30 ? 62 : 38 },
     legend: { top: 2, right: 8, itemWidth: 16, itemHeight: 3, textStyle: { color: "#4a5977" } },
     tooltip: { trigger: "axis", confine: true },
     xAxis: {
@@ -245,7 +292,7 @@ function trendOptions(daily, labels, rules, previous) {
     },
     dataZoom: daily.length > 30
       ? [
-          { type: "inside", start: 0, end: 100 },
+          { type: "inside", zoomOnMouseWheel: false, moveOnMouseMove: false, start: 0, end: 100 },
           { type: "slider", height: 16, bottom: 8, borderColor: "#e1e6f0", fillerColor: "rgba(77,70,227,.13)" },
         ]
       : [],
@@ -296,7 +343,9 @@ function mapOptions(points, labels) {
   }));
   const maxPV = Math.max(1, ...points.map((point) => point.pv || 0));
   return {
+    animation: !reduced.matches,
     animationDuration: motion,
+    animationDurationUpdate: reduced.matches ? 0 : 170,
     tooltip: {
       trigger: "item",
       confine: true,
@@ -312,6 +361,7 @@ function mapOptions(points, labels) {
       center: [10, 15],
       zoom: 1,
       roam: true,
+      scaleLimit: { min: 1, max: 12 },
       top: 6,
       bottom: 6,
       left: 2,
@@ -335,7 +385,9 @@ function mapOptions(points, labels) {
 function barOptions(items, labels) {
   const values = items.slice(0, 12).reverse();
   return {
+    animation: !reduced.matches,
     animationDuration: motion,
+    animationDurationUpdate: reduced.matches ? 0 : 170,
     color: [chartColors.pageviews],
     grid: { left: 12, right: 18, top: 8, bottom: 26, containLabel: true },
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, confine: true },
@@ -347,7 +399,9 @@ function barOptions(items, labels) {
 
 function pieOptions(items, labels) {
   return {
+    animation: !reduced.matches,
     animationDuration: motion,
+    animationDurationUpdate: reduced.matches ? 0 : 170,
     color: [chartColors.pageviews, chartColors.visitors, "#3377c9", "#9760cb", "#65728d", "#cc557c", "#9ca9db", "#b58d52"],
     tooltip: { trigger: "item", confine: true, formatter: `{b}<br>${labels.pageviews || "Pageviews"}: {c} ({d}%)` },
     series: [{
