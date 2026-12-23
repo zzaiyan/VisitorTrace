@@ -77,8 +77,9 @@ func TestAnalyticsCoverageAndPagination(t *testing.T) {
 			row.City = ""
 		}
 		if i < 7 {
-			row.Latitude = new(float64)
-			row.Longitude = new(float64)
+			// Use nonzero synthetic points. Providers use (0, 0) for missing coordinates.
+			lat, lon := float64(i+1), float64(i+2)
+			row.Latitude, row.Longitude = &lat, &lon
 		}
 		if _, err := st.RecordPageview(ctx, row); err != nil {
 			t.Fatal(err)

@@ -73,10 +73,13 @@ func (s *Store) RecordPageview(ctx context.Context, observation PageviewObservat
 		CountryCode: observation.CountryCode,
 		RegionCode:  observation.RegionCode,
 		City:        observation.City,
+		Latitude:    observation.Latitude,
+		Longitude:   observation.Longitude,
 	})
 	observation.CountryCode = place.CountryCode
 	observation.RegionCode = place.RegionCode
 	observation.City = place.City
+	observation.Latitude, observation.Longitude = place.Latitude, place.Longitude
 
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()

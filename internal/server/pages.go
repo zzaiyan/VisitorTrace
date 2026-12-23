@@ -241,7 +241,8 @@ func (s *Server) pageFuncs(r *http.Request, lang string) template.FuncMap {
 			}
 			return value
 		},
-		"geoLabel": geoLabel,
+		"geoLabel":       func(value string) string { return geoLabel(lang, value) },
+		"recordLocation": func(record store.PageviewRecord) recordPlace { return recordLocation(lang, record) },
 		"recordsURL": func(a store.PublicAnalyticsData, kind, value string) string {
 			path := recordLink(a, kind, value)
 			if path == "" {
@@ -922,7 +923,7 @@ func analyticsMapChartJSON(data store.PublicMapData, lang string) (template.JS, 
 	payload := struct {
 		Points []analyticsChartPoint `json:"points"`
 		Labels map[string]string     `json:"labels"`
-	}{Points: analyticsChartPoints(data.Points), Labels: analyticsChartLabels(lang)}
+	}{Points: analyticsChartPoints(data.Points, lang), Labels: analyticsChartLabels(lang)}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return "", err
@@ -940,7 +941,7 @@ func analyticsChartJSON(analytics store.PublicAnalyticsData, lang string) (templ
 		OS       []store.AnalyticsMetric         `json:"operating_systems,omitempty"`
 		Rules    []store.DeduplicationRuleChange `json:"rules,omitempty"`
 		Labels   map[string]string               `json:"labels"`
-	}{Daily: analytics.Daily, Previous: analytics.Previous, Points: analyticsChartPoints(analytics.MapPoints), Labels: analyticsChartLabels(lang),
+	}{Daily: analytics.Daily, Previous: analytics.Previous, Points: analyticsChartPoints(analytics.MapPoints, lang), Labels: analyticsChartLabels(lang),
 		Paths: analytics.Paths, Browsers: analytics.Browsers, OS: analytics.OperatingSystems, Rules: analytics.DeduplicationRules}
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -949,12 +950,12 @@ func analyticsChartJSON(analytics store.PublicAnalyticsData, lang string) (templ
 	return template.JS(data), nil
 }
 
-func analyticsChartPoints(points []store.MapPoint) []analyticsChartPoint {
+func analyticsChartPoints(points []store.MapPoint, lang string) []analyticsChartPoint {
 	result := make([]analyticsChartPoint, 0, len(points))
 	for _, point := range points {
-		name := point.City
+		name := cityDisplayName(lang, point.CountryCode, point.RegionCode, point.City)
 		if name == "" {
-			name = point.CountryCode
+			continue
 		}
 		result = append(result, analyticsChartPoint{Name: name, Lon: point.Longitude, Lat: point.Latitude, PV: point.Pageviews, UV: point.UniqueVisitors})
 	}
@@ -1131,13 +1132,13 @@ func splitLines(value string) []string {
 	return result
 }
 
-func geoLabel(value string) string {
+func geoLabel(lang, value string) string {
 	if value == "unknown" || value == "" {
-		return "Unknown"
+		return translate(lang, "unknown")
 	}
 	parts := strings.Split(value, "|")
 	if len(parts) == 3 {
-		return parts[2]
+		return cityDisplayName(lang, parts[0], parts[1], parts[2])
 	}
 	return value
 }

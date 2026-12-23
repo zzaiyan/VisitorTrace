@@ -68,7 +68,7 @@ func TestLookupAMapEmptyCityArray(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Lookup error: %v", err)
 	}
-	if location.CountryCode != "CN" || location.RegionName != "青海省" || location.City != "青海省" || location.Latitude != nil || location.Longitude != nil {
+	if location.CountryCode != "CN" || location.RegionName != "青海省" || location.City != "" || location.Latitude != nil || location.Longitude != nil {
 		t.Fatalf("Lookup = %+v", location)
 	}
 }
@@ -208,5 +208,43 @@ func TestPlainKeysDoNotSign(t *testing.T) {
 	}
 	if _, ok := gotQuery["sig"]; ok {
 		t.Fatal("plain key must not sign the request")
+	}
+}
+
+func TestCacheMissExpiryAndClientLifetime(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		if calls == 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"1","province":[],"city":[]}`))
+	}))
+	defer server.Close()
+	newClient := func() *Client { c, _ := New("amap", "test", time.Second); c.setBaseURL(server.URL); return c }
+	client := newClient()
+	addr := netip.MustParseAddr("192.0.2.1")
+	if _, err := client.Lookup(t.Context(), addr); err == nil {
+		t.Fatal("expected HTTP error")
+	}
+	for range 2 {
+		if _, err := client.Lookup(t.Context(), addr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("HTTP error must retry, empty answer must hit cache: %d", calls)
+	}
+	entry := client.cache[addr]
+	entry.expires = time.Now().Add(-time.Second)
+	client.cache[addr] = entry
+	for _, c := range []*Client{client, newClient()} {
+		if _, err := c.Lookup(t.Context(), addr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 4 {
+		t.Fatalf("expiration and client replacement should miss: %d", calls)
 	}
 }

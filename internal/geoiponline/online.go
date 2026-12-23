@@ -252,17 +252,13 @@ func (c *Client) fetchAMap(ctx context.Context, address netip.Addr) (geoip.Locat
 		// addresses; report a miss instead of claiming China.
 		return geoip.Location{}, nil
 	}
-	hasCity := city != ""
-	if city == "" || city == province {
-		city = province
-	}
 	location := geoip.Location{
 		CountryCode: "CN",
 		CountryName: "中国",
 		RegionName:  province,
 		City:        strings.TrimSuffix(city, "市"),
 	}
-	if hasCity {
+	if city != "" {
 		if latitude, longitude, ok := amapRectangleCenter(decodeAMapString(payload.Rectangle)); ok {
 			location.Latitude = &latitude
 			location.Longitude = &longitude

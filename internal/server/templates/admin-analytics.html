@@ -39,7 +39,7 @@
         <tr data-value="{{.Value}}">
           <td>
             {{$url := recordsURL $.Analytics $kind .Value}}
-            {{if $url}}<a href="{{$url}}">{{if eq $kind "city"}}{{geoLabel .Value}}{{else}}{{.Value}}{{end}}</a>{{else}}{{t "unknown"}}{{end}}
+            {{if $url}}<a href="{{$url}}">{{if eq $kind "city"}}{{geoLabel .Value}}{{else if eq $kind "country"}}<span data-country="{{.Value}}">{{.Value}}</span>{{else}}{{.Value}}{{end}}</a>{{else}}{{t "unknown"}}{{end}}
           </td>
           <td>{{.Pageviews}}</td>
           <td>{{.UniqueVisitors}}</td>

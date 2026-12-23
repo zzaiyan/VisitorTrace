@@ -260,6 +260,10 @@ Equivalent parameters normalize to one SVG cache entry. Public maps return an `E
 
 The Basic GeoIP preset uses one provider. Recommended uses one primary per branch. Precise requires two primaries per branch and at least one backup for conflict voting. Supported online services and offline databases can be mixed in every preset. Each GeoIP status card shows the source type, credentials, and maintenance state. Online services receive visitor IPs needed for lookups.
 
+Precise checks country or territory, subdivision and city separately. If both primaries lack a city, it reuses existing answers and checks only selected offline sources. Filling a missing city requires agreement from at least two distinct providers and a strict majority of nonempty city answers within the same country or territory. A province-only primary constrains the result. In mainland China only cities on the built-in list with a matching province qualify for this refinement. Records fall back to subdivision, country or territory, then unknown. Cities without reliable coordinates can appear in rankings. Maps omit them, including when points for the winning city differ by more than 80 km.
+
+Online clients cache successful responses per IP in memory for 30 days, including empty answers. Request errors are not cached. Restarting clears the cache.
+
 | Preset | Recommended order |
 | --- | --- |
 | Basic | IPinfo is recommended; choose IP2Location for local-only lookups. ip2region has no coordinates and cannot be the only primary. |
