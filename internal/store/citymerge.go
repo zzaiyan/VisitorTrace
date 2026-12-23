@@ -53,18 +53,18 @@ type cityCoordinate struct {
 	longitude float64
 }
 
-const cityMergeDistanceKm = 80
-
 func mergeCities(rows []cityObservation, requireCoordinates bool) []MapPoint {
 	groups := make([]*mergedCity, 0, len(rows))
 	byName := make(map[string][]*mergedCity)
 	for _, row := range rows {
-		city := geoip.NormalizeCityForCountry(row.CountryCode, row.City)
+		place := geoip.PostprocessLocation(geoip.Location{CountryCode: row.CountryCode, RegionCode: row.RegionCode, City: row.City})
+		city := place.City
 		if city == "" {
 			continue
 		}
 		nameKey := strings.ToLower(city)
-		country := strings.ToUpper(strings.TrimSpace(row.CountryCode))
+		country := place.CountryCode
+		row.CountryCode, row.RegionCode = country, place.RegionCode
 		var group *mergedCity
 		if row.hasCoordinate {
 			for _, candidate := range byName[nameKey] {
@@ -112,25 +112,15 @@ func mergeCities(rows []cityObservation, requireCoordinates bool) []MapPoint {
 }
 
 func (g *mergedCity) canInclude(row cityObservation) bool {
-	if !g.hasCoordinate || !row.hasCoordinate {
+	if !g.hasCoordinate || !row.hasCoordinate || g.CountryCode != row.CountryCode || (g.RegionCode != "" && row.RegionCode != "" && g.RegionCode != row.RegionCode) {
 		return false
 	}
 	for _, point := range g.coordinates {
-		if greatCircleDistanceKm(point.latitude, point.longitude, row.Latitude, row.Longitude) > cityMergeDistanceKm {
+		if geoip.GreatCircleDistanceKm(point.latitude, point.longitude, row.Latitude, row.Longitude) > geoip.CityMergeDistanceKm {
 			return false
 		}
 	}
 	return true
-}
-
-func greatCircleDistanceKm(lat1, lon1, lat2, lon2 float64) float64 {
-	const earthRadiusKm = 6371.0088
-	lat1, lat2 = lat1*math.Pi/180, lat2*math.Pi/180
-	dLat := lat2 - lat1
-	dLon := (lon2 - lon1) * math.Pi / 180
-	sinLat, sinLon := math.Sin(dLat/2), math.Sin(dLon/2)
-	a := sinLat*sinLat + math.Cos(lat1)*math.Cos(lat2)*sinLon*sinLon
-	return 2 * earthRadiusKm * math.Asin(math.Sqrt(math.Min(1, a)))
 }
 
 const cityCellSeparator = "\x1f"

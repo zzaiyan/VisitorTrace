@@ -15,6 +15,7 @@ const (
 
 var messages = map[string]map[string]string{
 	"zh-CN": {
+		"region_only": "省级", "country_only": "仅国家或地区",
 		"track_public":      "公开页面访问统计",
 		"track_explain":     "只统计访客打开概览页的访问。切换日期或语言、加载嵌入地图和访问后台均不计入。",
 		"track_destination": "统计数据保存至",
@@ -155,6 +156,7 @@ var messages = map[string]map[string]string{
 		"preset_basic": "基础", "preset_recommended": "推荐", "preset_precise": "精确", "preset_basic_help": "选一个数据库；建议优先考虑 IPinfo 或 IP2Location。", "preset_recommended_help": "国内建议 IPinfo，国外建议 IP2Location。", "preset_precise_help": "国内建议 ip2region + 腾讯，国外建议 IP2Location + IPinfo，备用高德。", "geoip_preset": "定位精度", "online_geoip": "在线定位回填", "online_geoip_help": "本地数据库未命中时的可选在线查询，结果会缓存。", "online_provider": "在线服务", "online_api_key": "API Key", "online_api_key_hint": "腾讯/高德开启签名校验的 Key 填写为 KEY:SK。", "clear_online_key": "清除已保存在线服务 Key", "online_privacy_warning": "选择在线服务后，查询所需的访客 IP 会发送给对应服务。", "err_online_key": "启用在线定位时必须填写 API Key。",
 	},
 	"en": {
+		"region_only": "Region only", "country_only": "Country or territory only",
 		"track_public":      "Track public page visits",
 		"track_explain":     "Count visits to the overview. Date and language changes, embedded maps and the console are excluded.",
 		"track_destination": "Store visits in",
@@ -295,6 +297,7 @@ var messages = map[string]map[string]string{
 		"confirm_site_name": "Type the Site name to confirm", "confirm_backup_name": "Type the backup filename to confirm", "err_site_name_mismatch": "The entered Site name does not match.",
 	},
 	"ja": {
+		"region_only": "州・省まで", "country_only": "国・地域のみ",
 		"track_public":      "公開ページのアクセス計測",
 		"track_explain":     "概要ページへの訪問を計測します。期間・言語の変更、埋め込み地図、管理画面は対象外です。",
 		"track_destination": "保存先",

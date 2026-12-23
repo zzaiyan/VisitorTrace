@@ -63,6 +63,7 @@ func init() {
 	if err := scanner.Err(); err != nil {
 		panic(fmt.Sprintf("read embedded place names: %v", err))
 	}
+	indexCityLabels()
 }
 
 // cityNameKey ignores case, spacing, and punctuation and folds full-width

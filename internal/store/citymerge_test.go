@@ -273,3 +273,17 @@ func TestDistantSameNameWithinOneRegionStaysDistinct(t *testing.T) {
 		t.Fatalf("near city across coordinate cells = %#v", nearMap.Points)
 	}
 }
+
+func TestLegacyCoarsePlacesAndBorderNamesakes(t *testing.T) {
+	rows := []cityObservation{
+		{MapPoint: MapPoint{CountryCode: "CN", RegionCode: "QH", City: "青海省", Latitude: 36, Longitude: 101}, hasCoordinate: true},
+		{MapPoint: MapPoint{CountryCode: "US", City: "Example", Latitude: 48, Longitude: -120}, hasCoordinate: true},
+		{MapPoint: MapPoint{CountryCode: "CA", City: "Example", Latitude: 48.1, Longitude: -120}, hasCoordinate: true},
+	}
+	for _, require := range []bool{true, false} {
+		points := mergeCities(rows, require)
+		if len(points) != 2 || points[0].CountryCode == points[1].CountryCode {
+			t.Fatalf("coarse location or cross-border merge: %+v", points)
+		}
+	}
+}

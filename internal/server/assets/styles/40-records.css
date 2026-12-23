@@ -42,6 +42,12 @@
   background: #fff5f2;
   color: var(--danger);
 }
+.record-place small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  line-height: 1.4;
+}
 .site-recent-records {
   max-height: 320px;
   overflow: auto;

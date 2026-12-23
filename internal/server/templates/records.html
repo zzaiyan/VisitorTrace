@@ -65,7 +65,7 @@
           <td><time datetime="{{formatUTC .OccurredAt}}" title="{{formatUTC .OccurredAt}}">{{formatRecordTime .}}</time>
             <small>{{.SiteName}}</small></td>
           <td><code>{{.Path}}</code><small>{{.Hostname}}</small></td>
-          <td>{{if .City}}{{.City}}{{else}}{{t "unknown"}}{{end}}<small>{{.CountryCode}} {{.RegionCode}}</small></td>
+          <td class="record-place">{{template "record-location" .}}</td>
           <td>{{.Browser}}<small>{{.OperatingSystem}}</small></td>
           <td class="mobile-detail">
             <details>

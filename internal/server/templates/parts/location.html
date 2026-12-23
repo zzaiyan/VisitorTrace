@@ -1,0 +1,11 @@
+{{define "record-location"}}
+{{with recordLocation .}}
+  {{if .City}}
+    {{.City}}{{if or .Region .Country}}<small>{{if and .Region (ne .City .Region)}}{{.Region}}{{if .Country}} · {{end}}{{end}}{{with .Country}}<span data-country="{{.}}">{{.}}</span>{{end}}</small>{{end}}
+  {{else if .Region}}
+    {{.Region}}<small>{{with .Country}}<span data-country="{{.}}">{{.}}</span> · {{end}}{{t "region_only"}}</small>
+  {{else if .Country}}
+    <span data-country="{{.Country}}">{{.Country}}</span><small>{{t "country_only"}}</small>
+  {{else}}{{t "unknown"}}{{end}}
+{{end}}
+{{end}}

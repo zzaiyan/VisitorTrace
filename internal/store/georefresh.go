@@ -384,10 +384,13 @@ func normalizedPageviewGeography(value PageviewGeography) PageviewGeography {
 		CountryCode: value.CountryCode,
 		RegionCode:  value.RegionCode,
 		City:        value.City,
+		Latitude:    value.Latitude,
+		Longitude:   value.Longitude,
 	})
 	value.CountryCode = place.CountryCode
 	value.RegionCode = place.RegionCode
 	value.City = place.City
+	value.Latitude, value.Longitude = place.Latitude, place.Longitude
 	return value
 }
 

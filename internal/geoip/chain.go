@@ -12,8 +12,9 @@ type OnlineLookup interface {
 	Lookup(context.Context, netip.Addr) (Location, error)
 }
 
-// ChainBackend is one queryable backend with its calibrated voting weights.
-// A backend carries either an offline Resolver or an OnlineLookup client.
+// ChainBackend is one queryable backend with branch eligibility weights.
+// A positive weight enables a source for that branch. Each enabled source
+// contributes at most one observation to a decision.
 type ChainBackend struct {
 	Name           string
 	Offline        *Resolver
@@ -38,7 +39,7 @@ func (b *ChainBackend) lookup(ctx context.Context, address netip.Addr) Location 
 	return Location{}
 }
 
-// DefaultChainWeights returns the per-branch voting weights calibrated on the
+// DefaultChainWeights retains the per-branch weights calibrated on the
 // 285-address cross-validation and the 13 authoritatively verified samples.
 // Domestic weights apply to the CN/HK/TW/MO branch; zero excludes a backend
 // from that branch entirely (for example Amap abroad).
@@ -173,181 +174,87 @@ func (c *Chain) routeDomestic(domestic, foreign Location) bool {
 // Lookup resolves one address through the selected branch and, where
 // configured, cross-checks it against a second primary.
 func (c *Chain) Lookup(ctx context.Context, address netip.Addr) Location {
-	// With one primary per branch, the foreign offline source first determines
-	// whether an online domestic lookup is needed. This saves online quota for
-	// addresses already identified as foreign.
-	if c.crossConfigured && c.domesticCrossID == "" && c.foreignCrossID == "" {
-		foreignResult := Location{}
-		if backend := c.backend(c.foreignID); backend != nil {
-			foreignResult = backend.lookup(ctx, address)
+	// A timeout or miss is also a result for this lookup. Never send the same
+	// address to a backend twice while routing, cross-checking and voting.
+	answers := make(map[string]Location)
+	query := func(name string) Location {
+		if l, ok := answers[name]; ok {
+			return l
 		}
-		foreignCC := NormalizeCountryCode(foreignResult.CountryCode)
-		if foreignCC != "" && foreignCC != "CN" && foreignCC != "HK" && foreignCC != "TW" && foreignCC != "MO" {
-			return PostprocessLocation(foreignResult)
+		var l Location
+		if b := c.backend(name); b != nil && (b.Online == nil || ctx.Err() == nil) {
+			l = b.lookup(ctx, address)
 		}
-		domesticResult := Location{}
-		if backend := c.backend(c.domesticID); backend != nil {
-			domesticResult = backend.lookup(ctx, address)
-		}
-		if c.routeDomestic(domesticResult, foreignResult) {
-			if domesticResult.CountryCode != "" || domesticResult.City != "" {
-				return PostprocessLocation(domesticResult)
-			}
-			return PostprocessLocation(foreignResult)
-		}
-		if foreignResult.CountryCode != "" || foreignResult.City != "" {
-			return PostprocessLocation(foreignResult)
-		}
-		return PostprocessLocation(domesticResult)
+		answers[name] = l
+		return l
 	}
-	// Always query both offline primaries; their results drive routing and
-	// are reused as the branch primary answer.
-	domesticResult := Location{}
-	if backend := c.backend(c.domesticID); backend != nil {
-		domesticResult = backend.lookup(ctx, address)
+	foreign := query(c.foreignID)
+	single := c.crossConfigured && c.domesticCrossID == "" && c.foreignCrossID == ""
+	if single {
+		switch NormalizeCountryCode(foreign.CountryCode) {
+		case "", "CN", "HK", "MO", "TW":
+		default:
+			return PostprocessLocation(foreign)
+		}
 	}
-	foreignResult := Location{}
-	if backend := c.backend(c.foreignID); backend != nil {
-		foreignResult = backend.lookup(ctx, address)
-	}
-	domestic := c.routeDomestic(domesticResult, foreignResult)
-
-	primary := foreignResult
+	local := query(c.domesticID)
+	domestic := c.routeDomestic(local, foreign)
+	primaryID, crossID := c.foreignID, c.foreignCrossID
+	other := local
 	if domestic {
-		primary = domesticResult
+		primaryID, crossID, other = c.domesticID, c.domesticCrossID, foreign
 	}
-
-	// Cross-validate against the branch's online counterpart.
-	cross := Location{}
-	if c.crossConfigured {
-		name := c.foreignCrossID
-		if domestic {
-			name = c.domesticCrossID
-		}
-		if name != "" && name != c.branchName(domestic) {
-			if backend := c.backend(name); backend != nil {
-				cross = backend.lookup(ctx, address)
-			}
-		}
-	} else {
-		for _, backend := range c.backends {
-			if backend.Online == nil || backend.Name == c.branchName(domestic) {
-				continue
-			}
-			if domestic && backend.DomesticWeight <= 0 {
-				continue
-			}
-			if !domestic && backend.ForeignWeight <= 0 {
-				continue
-			}
-			candidate := backend.lookup(ctx, address)
-			if candidate.City != "" || candidate.CountryCode != "" {
-				if cross.City == "" && cross.CountryCode == "" {
-					cross = candidate
-				}
-			}
-		}
-	}
-	city := NormalizeCityForCountry(primary.CountryCode, primary.City)
-	crossCity := NormalizeCityForCountry(cross.CountryCode, cross.City)
-	if city != "" && city == crossCity {
-		if primary.Latitude == nil && cross.Latitude != nil && (primary.CountryCode == "" || cross.CountryCode == "" || NormalizeCountryCode(primary.CountryCode) == NormalizeCountryCode(cross.CountryCode)) {
-			primary.Latitude = cross.Latitude
-			primary.Longitude = cross.Longitude
-		}
-		return PostprocessLocation(primary)
-	}
-	if city == "" && crossCity == "" {
-		if primary.CountryCode == "" && cross.CountryCode == "" {
-			return Location{}
-		}
+	rawPrimary := query(primaryID)
+	primary := normalizeEvidence(rawPrimary)
+	if single {
 		if primary.CountryCode == "" {
-			return PostprocessLocation(cross)
+			return PostprocessLocation(other)
 		}
-		return PostprocessLocation(primary)
+		return storageLocation(primary)
 	}
-	return c.vote(ctx, address, domestic, primary)
-}
+	if !c.crossConfigured {
+		for _, b := range c.backends {
+			if b.Name != primaryID && b.Online != nil && b.weight(domestic) > 0 {
+				crossID = b.Name
+				break
+			}
+		}
+	}
+	rawCross := query(crossID)
+	cross := normalizeEvidence(rawCross)
+	if crossID != primaryID && primary.City != "" && cityKey(primary) == cityKey(cross) {
+		return storageLocation(consensusLocation([]Location{primary, cross}))
+	}
 
-// vote queries every backend eligible for the branch and returns the
-// weighted-majority city, preferring the branch primary on ties or misses.
-func (c *Chain) vote(ctx context.Context, address netip.Addr, domestic bool, fallback Location) Location {
-	type vote struct {
-		weight  float64
-		sample  Location
-		primary bool
-		order   int
+	// Both city fields missing used to end the search. Reuse routing results
+	// and consult selected offline sources, without sending any new online queries.
+	// Never expand the online audience on a newly detected scope mismatch.
+	primaryCity := NormalizeCityForCountry(rawPrimary.CountryCode, rawPrimary.City)
+	crossCity := NormalizeCityForCountry(rawCross.CountryCode, rawCross.City)
+	allowOnline := (primary.City != "" || cross.City != "") && primaryCity != crossCity
+	sources := []Location{primary}
+	if crossID != primaryID {
+		sources = append(sources, cross)
 	}
-	tally := map[string]*vote{}
-	for order, backend := range c.backends {
-		weight := backend.DomesticWeight
-		if !domestic {
-			weight = backend.ForeignWeight
-		}
-		if weight <= 0 {
+	seen := map[string]bool{primaryID: true, crossID: true}
+	for _, b := range c.backends {
+		if seen[b.Name] || b.weight(domestic) <= 0 {
 			continue
 		}
-		location := backend.lookup(ctx, address)
-		key := NormalizeCityForCountry(location.CountryCode, location.City)
-		if key == "" {
-			key = "country:" + strings.ToUpper(location.CountryCode)
-			if location.CountryCode == "" {
-				continue
-			}
+		seen[b.Name] = true
+		if _, asked := answers[b.Name]; !asked && !allowOnline && b.Online != nil {
+			continue
 		}
-		existing, ok := tally[key]
-		if !ok {
-			existing = &vote{sample: location, order: order}
-			tally[key] = existing
-		} else {
-			// Prefer a sample that carries both a valid country code and
-			// coordinates, so the map can render the winning city.
-			if existing.sample.Latitude == nil && location.Latitude != nil {
-				if existing.sample.CountryCode == "" && location.CountryCode != "" {
-					existing.sample = location
-				} else if existing.sample.CountryCode != "" || location.CountryCode != "" {
-					// Keep the city but upgrade coordinates from the new sample.
-					upgraded := existing.sample
-					upgraded.Latitude = location.Latitude
-					upgraded.Longitude = location.Longitude
-					existing.sample = upgraded
-				}
-			} else if NormalizeCountryCode(existing.sample.CountryCode) == "" && NormalizeCountryCode(location.CountryCode) != "" {
-				existing.sample = location
-			}
-		}
-		existing.weight += weight
-		if backend.Name == c.branchName(domestic) {
-			existing.primary = true
-		}
+		sources = append(sources, normalizeEvidence(query(b.Name)))
 	}
-	bestWeight := 0.0
-	var best *vote
-	primaryWeight := 0.0
-	for _, entry := range tally {
-		if entry.primary {
-			primaryWeight = entry.weight
-		}
-		if entry.weight > bestWeight+0.01 || (best != nil && entry.weight >= bestWeight-0.01 && ((entry.primary && !best.primary) || (entry.primary == best.primary && entry.order < best.order))) {
-			bestWeight, best = entry.weight, entry
-		}
-	}
-	if best == nil || bestWeight <= 0 {
-		return PostprocessLocation(fallback)
-	}
-	// A strict majority wins outright; otherwise prefer the branch primary
-	// when it is within one backend weight of the leader.
-	if best.primary || bestWeight > primaryWeight+0.01 {
-		return PostprocessLocation(best.sample)
-	}
-	return PostprocessLocation(fallback)
+	return storageLocation(resolveEvidence(sources))
 }
 
-func (c *Chain) branchName(domestic bool) string {
+func (b *ChainBackend) weight(domestic bool) float64 {
 	if domestic {
-		return c.domesticID
+		return b.DomesticWeight
 	}
-	return c.foreignID
+	return b.ForeignWeight
 }
 
 // isoNumericCountries maps the numeric ISO 3166-1 codes some services
@@ -373,26 +280,5 @@ func NormalizeCountryCode(value string) string {
 
 // PostprocessLocation unifies country and city labels before they are stored.
 func PostprocessLocation(location Location) Location {
-	countryCode := NormalizeCountryCode(location.CountryCode)
-	if location.RegionName != "" {
-		if code, name, ok := normalizeRegion(countryCode, location.RegionName); ok {
-			location.RegionCode = code
-			location.RegionName = name
-		}
-	}
-	if city, ok := cityAliasFor(countryCode, location.City); ok {
-		location.City = city.City
-		if location.RegionCode == "" && city.RegionCode != "" {
-			location.RegionCode = city.RegionCode
-			location.RegionName = city.RegionName
-		}
-	} else {
-		location.City = strings.TrimSpace(location.City)
-	}
-	location.CountryCode = countryCode
-	switch location.CountryCode {
-	case "HK", "TW", "MO":
-		location.CountryCode = "CN"
-	}
-	return location
+	return storageLocation(normalizeEvidence(location))
 }
