@@ -119,7 +119,7 @@ func rankings(a store.PublicAnalyticsData) []reportRanking {
 		{"hostname", "hostnames", "hostname", "", a.Hostnames},
 		{"browser", "browsers", "type", "browser-chart", a.Browsers},
 		{"os", "operating_systems", "type", "os-chart", a.OperatingSystems},
-		{"country", "countries_regions", "code", "", a.Countries},
+		{"country", "countries_regions", "country", "", a.Countries},
 		{"city", "cities", "city", "", a.Cities},
 	}
 }

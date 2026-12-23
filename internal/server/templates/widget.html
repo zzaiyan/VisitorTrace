@@ -25,7 +25,7 @@
   </style>
 </head>
 <body>
-  <a id="widget-link" class="widget-link" href="{{.AnalyticsURL}}" target="_blank" rel="noopener" draggable="false" aria-label="{{.Title}}" data-attribution="{{.Attribution}}" data-pv-label="{{.PageviewsLabel}}" data-uv-label="{{.VisitorsLabel}}" data-width="{{.Width}}" data-height="{{.Height}}">
+  <a id="widget-link" class="widget-link" href="{{.AnalyticsURL}}" target="_blank" rel="noopener" draggable="false" aria-label="{{.Title}}" data-attribution="{{.Attribution}}" data-unknown="{{.UnknownLabel}}" data-pv-label="{{.PageviewsLabel}}" data-uv-label="{{.VisitorsLabel}}" data-width="{{.Width}}" data-height="{{.Height}}">
     {{.SVG}}
   </a>
   <div id="widget-tooltip" class="widget-tooltip" role="status" aria-live="polite" hidden>
@@ -79,7 +79,8 @@
       function show(marker, event) {
         if (!marker) return;
         active = marker;
-        title.textContent = marker.dataset.city || marker.dataset.country || "Unknown";
+        var label = marker.dataset.label || marker.dataset.city;
+        title.textContent = marker.dataset.city ? label : root.dataset.unknown + (label ? " · " + label : "");
         pv.textContent = root.dataset.pvLabel + ": " + (marker.dataset.pv || "0");
         uv.textContent = root.dataset.uvLabel + ": " + (marker.dataset.uv || "0");
         attribution.textContent = root.dataset.attribution;

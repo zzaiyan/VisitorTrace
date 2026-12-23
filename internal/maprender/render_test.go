@@ -141,3 +141,24 @@ func TestRenderUsesBeringStraitLongitudeBoundary(t *testing.T) {
 		t.Fatal("maritime boundary layer must wrap with the land layer")
 	}
 }
+
+func TestEnglishMarkerLabelsKeepOriginalPositions(t *testing.T) {
+	points := []store.MapPoint{
+		{CountryCode: "CN", RegionCode: "AH", City: "宿州", Latitude: 33.64, Longitude: 116.98, Pageviews: 2},
+		{CountryCode: "CN", RegionCode: "JS", City: "苏州", Latitude: 31.3, Longitude: 120.62, Pageviews: 3},
+		{CountryCode: "CN", RegionCode: "HB", City: "未收录甲乙丙", Latitude: 30, Longitude: 114, Pageviews: 4},
+	}
+	svg, err := Render(store.PublicMapData{Points: points}, DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(svg)
+	for _, name := range []string{"Suzhou, Anhui", "Suzhou, Jiangsu", "Unknown · Hubei"} {
+		if !strings.Contains(body, name) {
+			t.Errorf("missing %s", name)
+		}
+	}
+	if strings.Contains(body, "未收录") || strings.Count(body, `class="visitortrace-marker"`) != len(points) || !strings.Contains(body, `data-city="" data-label="Hubei"`) {
+		t.Fatal("unexpected fallback or extra marker")
+	}
+}

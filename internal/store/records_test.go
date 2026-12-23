@@ -337,3 +337,44 @@ func TestPageviewAndAggregateExports(t *testing.T) {
 		t.Fatalf("exported Aggregates = %#v", aggregates)
 	}
 }
+
+func TestEnglishCityFiltersMatchLegacyRecordsWithoutRewriting(t *testing.T) {
+	st, site := overviewStore(t)
+	ctx := t.Context()
+	for i, province := range []string{"JS", "AH"} {
+		_, err := st.RecordPageview(ctx, PageviewObservation{SiteID: site.ID, Hostname: "example.org", Path: "/notes", CountryCode: "CN", RegionCode: province, City: "Suzhou", VisitorDigest: bytes.Repeat([]byte{byte(i + 1)}, 32)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Only this disposable test database contains a simulated pre-normalization row.
+	if _, err := st.DB.ExecContext(ctx, "UPDATE pageviews SET city='宿州' WHERE region_code='AH'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		filters PageviewFilters
+		count   int
+	}{
+		{PageviewFilters{Search: "suZhou"}, 2},
+		{PageviewFilters{CountryCode: "CN", RegionCode: "AH", City: "Suzhou"}, 1},
+		{PageviewFilters{CountryCode: "CN", RegionCode: "JS", City: "Suzhou"}, 1},
+		{PageviewFilters{City: "宿州"}, 1},
+		{PageviewFilters{Search: "unmatched"}, 0},
+	} {
+		page, err := st.PageviewRecords(ctx, test.filters, nil, "older", 20)
+		if err != nil || len(page.Records) != test.count {
+			t.Fatalf("records for %+v: %d, %v", test.filters, len(page.Records), err)
+		}
+		n := 0
+		err = st.ExportPageviewRecords(ctx, test.filters, func(row PageviewRecord) error {
+			n++
+			if row.RegionCode == "AH" && row.City != "宿州" {
+				t.Fatal("lost original label")
+			}
+			return nil
+		})
+		if err != nil || n != test.count {
+			t.Fatalf("export rows %d, %v", n, err)
+		}
+	}
+}

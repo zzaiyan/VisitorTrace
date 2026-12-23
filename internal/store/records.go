@@ -3,10 +3,29 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/zzaiyan/VisitorTrace/internal/geoip"
+	"modernc.org/sqlite"
 )
+
+// Legacy rows can still hold a local spelling. Resolve only at query time,
+// before pagination, so record links and filtered exports see the same rows.
+// Never translate a canonical name back to a list of guessed local spellings.
+func init() {
+	sqlite.MustRegisterDeterministicScalarFunction("vt_english_city", 3, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		country, _ := args[0].(string)
+		region, _ := args[1].(string)
+		city, _ := args[2].(string)
+		return geoip.EnglishPlace(country, region, city).City, nil
+	})
+}
+
+// The common ASCII case stays entirely in SQLite.
+const legacyCity = "(CASE WHEN p.city GLOB '*[^ -~]*' THEN vt_english_city(p.country_code,p.region_code,p.city) ELSE '' END)"
 
 type PageviewFilters struct {
 	LocalStart, LocalEnd string
@@ -118,8 +137,8 @@ func pageviewRecordQuery(filters PageviewFilters) (string, []any) {
 		args = append(args, value)
 	}
 	if filters.Search != "" {
-		query += " AND (instr(lower(p.path),lower(?))>0 OR instr(lower(p.city),lower(?))>0 OR instr(lower(p.original_ip),lower(?))>0)"
-		args = append(args, filters.Search, filters.Search, filters.Search)
+		query += " AND (instr(lower(p.path),lower(?))>0 OR instr(lower(p.city),lower(?))>0 OR instr(lower(p.original_ip),lower(?))>0 OR instr(lower(" + legacyCity + "),lower(?))>0)"
+		args = append(args, filters.Search, filters.Search, filters.Search, filters.Search)
 	}
 	if filters.SiteID != "" {
 		add("p.site_id = ?", filters.SiteID)
@@ -145,7 +164,6 @@ func pageviewRecordQuery(filters PageviewFilters) (string, []any) {
 		{filters.OriginalIP, "p.original_ip = ?"},
 		{filters.CountryCode, "p.country_code = ?"},
 		{filters.RegionCode, "p.region_code = ?"},
-		{filters.City, "p.city = ?"},
 		{filters.Browser, "p.browser = ?"},
 		{filters.OperatingSystem, "p.operating_system = ?"},
 		{filters.CollectionMethod, "p.collection_method = ?"},
@@ -153,6 +171,10 @@ func pageviewRecordQuery(filters PageviewFilters) (string, []any) {
 		if filter.value != "" {
 			add(filter.condition, filter.value)
 		}
+	}
+	if filters.City != "" {
+		query += " AND (p.city = ? OR " + legacyCity + " = ?)"
+		args = append(args, filters.City, filters.City)
 	}
 	if len(filters.VisitorDigest) > 0 {
 		add("p.visitor_digest = ?", filters.VisitorDigest)
