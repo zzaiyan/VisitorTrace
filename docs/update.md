@@ -4,6 +4,15 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.7.0 - 2026-12-23
+
+**Upgrading from 0.6.0** — Back up before updating. The database stays on schema 13. No configuration changes or historical location lookups are required.
+
+- Precise GeoIP now checks country or territory, subdivision and city separately. When both primaries lack a city, it reuses existing answers and checks selected offline sources. Missing cities require corroboration. Conflicting map coordinates can leave a city unpinned.
+- Recent visits and record details show the most specific supported location, with localized labels for supported regions and cities. Coarse historical labels are filtered from city rankings and maps at read time. The 30-day in-memory online cache policy is unchanged.
+- Switch date ranges without losing the map view or the comparison setting. Zoom and reset controls, linked charts and ranking rows, and interruptible transitions support touch, keyboard navigation and reduced motion.
+- Remove individual record filters, page from either end of the list and return to the first result on a new page. Back and Forward restore the previous scroll position.
+
 ## 0.6.0 - 2026-12-20
 
 **Upgrade** — Back up first. Schema 13 adds an optional public website link. A rollback to Schema 12 requires the matching pre-upgrade database. To opt out before first startup, set `"self_tracking_site_id": ""` in the new version’s configuration.

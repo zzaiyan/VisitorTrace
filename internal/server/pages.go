@@ -965,6 +965,7 @@ func analyticsChartPoints(points []store.MapPoint, lang string) []analyticsChart
 func analyticsChartLabels(lang string) map[string]string {
 	return map[string]string{
 		"pageviews": translate(lang, "pageviews"), "uniqueVisitors": translate(lang, "unique_visitors"),
+		"zoomIn": translate(lang, "zoom_in"), "zoomOut": translate(lang, "zoom_out"),
 		"previousPV": translate(lang, "previous_pv"), "previousUV": translate(lang, "previous_uv"),
 		"visitors": translate(lang, "visitors"), "unknown": translate(lang, "unknown"),
 		"path": translate(lang, "path"), "share": translate(lang, "share"), "days": translate(lang, "days"),
