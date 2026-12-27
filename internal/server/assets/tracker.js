@@ -14,9 +14,30 @@
     appURL
   ).href;
   var state = window.__visitorTraceState || (window.__visitorTraceState = {});
-  var siteState = state[siteID] || (state[siteID] = { sent: {}, visitorID: null });
-  var displayOnly = /\/map\.js$/.test(scriptURL.pathname);
-  var rendersWidget = displayOnly || /\/widget\.js$/.test(scriptURL.pathname);
+  var stateKey = appURL.href + "|" + siteID;
+  var siteState = state[stateKey] || (state[stateKey] = { sent: {}, visitorID: null });
+
+  // Direct read-only iframes (including a map.js that ran first) may
+  // already be loading a pre-write snapshot. Never reload widget.svg.
+  function refreshFrames(response) {
+    if (!response.ok) return;
+    var widget = new URL("embed/widget", appURL);
+    document.querySelectorAll("iframe[src]").forEach(function (frame) {
+      var url;
+      try { url = new URL(frame.src); } catch (_) { return; }
+      if (url.origin === widget.origin && url.pathname === widget.pathname &&
+          url.searchParams.get("site_id") === siteID && !frame.hasAttribute("srcdoc")) {
+        // A same-URL navigation can be merged with an unfinished GET.
+        // Also notify on load in case the frame has no listener yet.
+        var message = { type: "visitortrace:refresh", at: Date.now() };
+        function notify() {
+          if (frame.contentWindow) frame.contentWindow.postMessage(message, "*");
+        }
+        frame.addEventListener("load", notify, { once: true });
+        notify();
+      }
+    });
+  }
 
   // "navigation" accepts revisits after a different path. Manual mode
   // leaves both the initial hit and every subsequent hit to the caller.
@@ -62,66 +83,24 @@
       siteState.sent[key] = true;
     }
     var body = JSON.stringify({ path: path, visitor_id: getVisitorID(), hostname: hostname });
-    var blob = new Blob([body], { type: "text/plain" });
-    if (navigator.sendBeacon && navigator.sendBeacon(endpoint, blob)) return;
-    if (window.fetch) {
-      window.fetch(endpoint, {
-        method: "POST",
-        mode: "cors",
-        credentials: "omit",
-        headers: { "Content-Type": "text/plain" },
-        body: body,
-        keepalive: true
-      }).catch(function () {});
-    }
+    // A rejected fetch can still have committed. Never replay it.
+    try {
+      if (window.fetch) {
+        siteState.pending = window.fetch(endpoint, {
+          method: "POST",
+          mode: "cors",
+          credentials: "omit",
+          headers: { "Content-Type": "text/plain" },
+          body: body,
+          keepalive: true
+        }).then(refreshFrames).catch(function () {});
+      } else if (navigator.sendBeacon) {
+        navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain" }));
+      }
+    } catch (_) {}
   }
 
-  if (!displayOnly) {
-    window.VisitorTrace = window.VisitorTrace || {};
-    window.VisitorTrace.track = send;
-  }
-  if (rendersWidget) {
-    var frameURL = new URL("embed/widget", appURL);
-    scriptURL.searchParams.forEach(function (value, key) {
-      frameURL.searchParams.append(key, value);
-    });
-    var wrapper = document.createElement("span");
-    wrapper.className = "visitortrace-widget";
-    wrapper.style.display = "inline-block";
-    wrapper.style.width = "100%";
-    var frame = document.createElement("iframe");
-    frame.src = frameURL.href;
-    var width = parseInt(scriptURL.searchParams.get("w"), 10);
-    var height = parseInt(scriptURL.searchParams.get("h"), 10);
-    width = width >= 160 && width <= 1200 ? width : 720;
-    height = height >= 90 && height <= 800 ? height : 400;
-
-    function sizeFrame(nextWidth, nextHeight) {
-      if (!isFinite(nextWidth) || !isFinite(nextHeight) || nextWidth < 160 || nextWidth > 1200 || nextHeight < 90 || nextHeight > 800) return;
-      width = nextWidth;
-      height = nextHeight;
-      wrapper.style.maxWidth = width + "px";
-      frame.width = width;
-      frame.height = height;
-      frame.style.aspectRatio = width + " / " + height;
-    }
-
-    frame.loading = "lazy";
-    frame.title = "VisitorTrace interactive visitor map";
-    frame.setAttribute("scrolling", "no");
-    frame.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
-    frame.style.display = "block";
-    frame.style.width = "100%";
-    frame.style.height = "auto";
-    frame.style.border = "0";
-    sizeFrame(width, height);
-    window.addEventListener("message", function (event) {
-      var data = event.data;
-      if (event.source !== frame.contentWindow || !data || data.type !== "visitortrace:resize") return;
-      sizeFrame(Number(data.width), Number(data.height));
-    });
-    wrapper.appendChild(frame);
-    if (script.parentNode) script.parentNode.insertBefore(wrapper, script.nextSibling);
-  }
-  if (!displayOnly && mode !== "manual") send(window.location.pathname);
+  window.VisitorTrace = window.VisitorTrace || {};
+  window.VisitorTrace.track = send;
+  if (mode !== "manual") send(window.location.pathname);
 }());

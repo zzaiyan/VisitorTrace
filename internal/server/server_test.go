@@ -193,7 +193,10 @@ func TestSeparatedMapScript(t *testing.T) {
 		t.Fatalf("separated map status = %d, body = %q", response.Code, response.Body.String())
 	}
 	body := response.Body.String()
-	for _, want := range []string{`displayOnly = /\/map\.js$/`, "rendersWidget", `new URL("embed/widget", appURL)`, `document.createElement("iframe")`, `frame.loading = "lazy"`, `visitortrace:resize`, `if (!displayOnly && mode !== "manual") send(window.location.pathname)`} {
+	if strings.Contains(body, "pageviews") || strings.Contains(body, "sendBeacon") {
+		t.Fatal("separated map response includes tracking code")
+	}
+	for _, want := range []string{`new URL("embed/widget", appURL)`, `document.createElement("iframe")`, `frame.loading = "lazy"`, `visitortrace:resize`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("separated map response is missing %q", want)
 		}
@@ -253,7 +256,7 @@ func TestInteractiveWidgetFrameRendersAndDoesNotCollect(t *testing.T) {
 	if compressed.Len() > 128*1024 {
 		t.Fatalf("interactive widget gzip size = %d bytes, want <= 128 KiB", compressed.Len())
 	}
-	if response.Header().Get("Cache-Control") != "public, max-age=300" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/html") || response.Header().Get("Cross-Origin-Resource-Policy") != "cross-origin" || !strings.Contains(response.Header().Get("Content-Security-Policy"), "frame-ancestors *") {
+	if response.Header().Get("Cache-Control") != "public, no-cache, must-revalidate" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/html") || response.Header().Get("Cross-Origin-Resource-Policy") != "cross-origin" || !strings.Contains(response.Header().Get("Content-Security-Policy"), "frame-ancestors *") {
 		t.Fatalf("interactive widget headers = %#v", response.Header())
 	}
 	etag := response.Header().Get("ETag")
@@ -1931,6 +1934,11 @@ func TestPublicAnalyticsMapHonorsDateRange(t *testing.T) {
 	app.Handler().ServeHTTP(response, request)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "Wuhan") || strings.Contains(response.Body.String(), "Paris") {
 		t.Fatalf("date-range analytics map = status %d body %q", response.Code, response.Body.String())
+	}
+	longer := httptest.NewRecorder()
+	app.Handler().ServeHTTP(longer, httptest.NewRequest(http.MethodGet, "/public/"+site.ID+"/analytics-map.svg?range=90d", nil))
+	if longer.Code != http.StatusOK || !strings.Contains(longer.Body.String(), "Paris") {
+		t.Fatal("analytics map reused a different date range")
 	}
 }
 

@@ -59,6 +59,37 @@
         }, "*");
       }
 
+      {{if .RefreshMS}}
+      // Only the public read-only frame auto-refreshes.
+      var loadedAt = Date.now();
+      var inView = true;
+      var refreshing = false;
+      function refresh() {
+        if (refreshing) return;
+        refreshing = true;
+        location.reload();
+      }
+      // Ignore a delayed load notification for a navigation that
+      // already started after the parent finished tracking.
+      window.addEventListener("message", function (event) {
+        if (window.parent === window || event.source !== window.parent) return;
+        var data = event.data;
+        if (data && data.type === "visitortrace:refresh" && typeof data.at === "number" && data.at > performance.timeOrigin) refresh();
+      });
+      function refreshIfStale() {
+        if (!document.hidden && inView && Date.now() - loadedAt >= {{.RefreshMS}}) refresh();
+      }
+      document.addEventListener("visibilitychange", refreshIfStale);
+      window.addEventListener("pageshow", refreshIfStale);
+      if (window.IntersectionObserver) {
+        new IntersectionObserver(function (entries) {
+          var wasInView = inView;
+          inView = entries[entries.length - 1].isIntersecting;
+          if (inView && !wasInView) refreshIfStale();
+        }).observe(root);
+      }
+      {{end}}
+
       function markerFrom(target) {
         return target && target.closest ? target.closest(".visitortrace-marker") : null;
       }

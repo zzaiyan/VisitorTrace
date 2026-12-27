@@ -615,6 +615,7 @@ func (s *Server) adminUpdateSite(w http.ResponseWriter, r *http.Request) {
 		s.redirectWithError(w, r, "/admin/sites/"+siteID, err.Error())
 		return
 	}
+	s.mapCache.deleteSite(siteID)
 	s.redirect(w, r, "/admin/sites/"+siteID+"?saved=settings#settings", http.StatusSeeOther)
 }
 
@@ -801,7 +802,7 @@ func (s *Server) adminPresetWidgetPreview(w http.ResponseWriter, r *http.Request
 		http.Error(w, "could not render map", http.StatusInternalServerError)
 		return
 	}
-	body, err := s.renderWidgetFrame(configuredSite, options.Width, options.Height, svgBody, adminLanguage(r))
+	body, err := s.renderWidgetFrame(configuredSite, options.Width, options.Height, svgBody, adminLanguage(r), 0)
 	if err != nil {
 		http.Error(w, "could not render Interactive Widget", http.StatusInternalServerError)
 		return
@@ -895,11 +896,6 @@ func (s *Server) publicAnalyticsMap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid public range", http.StatusBadRequest)
 		return
 	}
-	data, err := s.Store.PublicMapDataRange(r.Context(), siteID, start, finish)
-	if err != nil {
-		http.Error(w, "invalid analytics range", http.StatusBadRequest)
-		return
-	}
 	options, err := maprender.ParsePresetJSON(configuredSite.MapPresetJSON)
 	if err != nil {
 		http.Error(w, "could not load Map Preset", http.StatusInternalServerError)
@@ -907,14 +903,16 @@ func (s *Server) publicAnalyticsMap(w http.ResponseWriter, r *http.Request) {
 	}
 	options.Width = 720
 	options.Height = 400
-	body, err := maprender.Render(data, options)
+	cached, err := s.renderSiteMapRange(r.Context(), siteID, options, svgCacheTTL, start, finish)
+	if err == store.ErrPublicationDisabled {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
 	if err != nil {
 		http.Error(w, "could not render analytics map", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=60")
-	writePublicBody(w, r, body, "")
+	s.writeMapResponse(w, r, cached)
 }
 
 type analyticsChartPoint struct {

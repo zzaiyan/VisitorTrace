@@ -19,7 +19,7 @@ go mod verify
 ```
 
 - **Interface** · Check Chinese, Japanese, and English on desktop and mobile. Verify keyboard navigation and browser history after a page swap. Run the [optional browser test](./docs/development.md#development-checks).
-- **JavaScript** · Edit the entry points and modules under `web/`. Run `make frontend` with Node.js 24 and include regenerated bundles and their compressed variants. The small embed tracker lives directly in `internal/server/assets/tracker.js`.
+- **JavaScript** · Edit the entry points and modules under `web/`. Run `make frontend` with Node.js 24 and include regenerated bundles and their compressed variants. Go embeds `internal/server/assets/tracker.js` and `internal/server/assets/map.js` directly.
 - **Maps** · Review [basemap provenance and geometry tests](./tools/basemap/README.md). Keep the interactive and SVG maps consistent.
 - **Data** · Include a regression test for counting, filtering, or migration changes. Verify public pages expose only aggregate data.
 

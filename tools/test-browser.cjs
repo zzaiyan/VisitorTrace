@@ -90,9 +90,9 @@ async function checkTracker(browser, site) {
     const page = await browser.newPage();
     await page.addInitScript(() => {
       window.hits = [];
-      navigator.sendBeacon = (_, body) => {
-        window.hits.push(body.text().then(text => JSON.parse(text).path));
-        return true;
+      window.fetch = async (_, options) => {
+        window.hits.push(JSON.parse(options.body).path);
+        return { ok: true };
       };
     });
     await page.route("**/a", route => route.fulfill({
@@ -109,13 +109,68 @@ async function checkTracker(browser, site) {
   }
 }
 
+// Keep writes synthetic while exercising the real scripts and sandboxed frame.
+async function checkWidgetRefresh(browser, site) {
+  for (const mode of ["combined", "separate", "timeout", "failed"]) {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(6000);
+    const requests = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === "/embed/widget") requests.push(request);
+    });
+    await page.addInitScript(() => {
+      window.posts = 0;
+      window.fetch = () => {
+        window.posts++;
+        return new Promise((resolve, reject) => {
+          window.finish = ok => ok ? resolve({ ok }) : reject(new Error("offline"));
+        });
+      };
+      navigator.sendBeacon = () => { window.posts++; return true; };
+    });
+    const query = `site_id=${site}&w=480&h=246`;
+    const html = mode === "separate"
+      ? `<iframe sandbox="allow-scripts" src="/embed/widget?${query}"></iframe><script src="/embed/tracker.js?${query}"></script>`
+      : `<script src="/embed/widget.js?${query}"></script>`;
+    await page.route("**/embed-test", route => route.fulfill({ contentType: "text/html", body: "<!doctype html><body>" + html }));
+    await page.goto(base + "embed-test");
+    const map = page.frameLocator("iframe").locator("#widget-link");
+    const started = mode === "separate" || mode === "timeout";
+    if (started) await map.waitFor();
+    assert.equal(requests.length, started ? 1 : 0);
+    const loaded = page.waitForEvent("framenavigated", frame => frame.url().includes("/embed/widget?"));
+    await page.evaluate(ok => window.finish(ok), mode !== "failed");
+    await loaded;
+    await map.waitFor();
+    const expected = started ? 2 : 1;
+    assert.equal(requests.length, expected);
+    const frame = page.frames().find(frame => frame.url().includes("/embed/widget?"));
+    await frame.evaluate(() => {
+      for (let i = 0; i < 3; i++) document.dispatchEvent(new Event("visibilitychange"));
+    });
+    assert.equal(requests.length, expected);
+    const refreshed = page.waitForEvent("framenavigated", frame => frame.url().includes("/embed/widget?"));
+    await frame.evaluate(() => {
+      const now = Date.now();
+      Date.now = () => now + 31000;
+      window.dispatchEvent(new Event("pageshow"));
+    });
+    await refreshed;
+    await map.waitFor();
+    assert.equal(requests.length, expected + 1);
+    assert.equal(await page.evaluate(() => window.posts), 1);
+    await page.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN, args: ["--no-proxy-server"] });
   try {
     const site = await checkConsole(browser);
     await checkFallback(browser, site);
     await checkTracker(browser, site);
-    console.log("Console, date ranges, mobile search, fallback maps and Tracker modes passed.");
+    await checkWidgetRefresh(browser, site);
+    console.log("Console, date ranges, mobile search, fallback maps, Tracker modes and widget refresh passed.");
   } finally {
     await browser.close();
   }
