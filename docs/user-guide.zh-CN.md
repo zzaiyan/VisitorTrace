@@ -36,15 +36,15 @@ make build
 
 ## 安装发布版
 
-正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.7.2` 的 AMD64 版本：
+正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.7.3` 的 AMD64 版本：
 
 ```sh
-grep ' visitortrace-0.7.2-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.7.2-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.7.3-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.7.3-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-实际安装时将 `0.7.2` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
+实际安装时将 `0.7.3` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
 
 ## 初始化
 
@@ -178,6 +178,8 @@ Site 页面中的“刷新地理信息”会在后台使用当前 GeoIP 数据�
 <script async src="https://stats.example.com/visitortrace/embed/widget.js?site_id=SITE_ID"></script>
 ```
 
+一体式控件会先等待首次上报，最多等待 1.5 秒。上报失败、超时或访问被过滤时仍会展示地图。超时后收到成功响应时，控件可以刷新地图，不会重发访问。
+
 Loader 从父页面发送 Pageview，因此能保留当前 hostname、path、Origin 校验和 localStorage Visitor ID，随后懒加载独立渲染的 iframe。iframe 使用 Map Preset 或 URL 中的 `w`/`h` 覆写，并把实际尺寸发送给 Loader，使响应式布局保持地图投影比例。鼠标悬浮或键盘聚焦城市点位时会显示 PV、UV 和 GeoIP 署名；嵌入地图保持固定视角。需要平移、缩放或重置时，请打开完整的访客概览。在纯触屏设备上，第一次点击点位显示详情，第二次打开公开分析；未发生拖拽时点击地图其他位置会直接打开公开分析。
 
 `GET /embed/widget?site_id=SITE_ID` 是 Loader 使用的 iframe 文档。该端点只读，不会重复记录 Pageview；应用也可以把它与分离式 Tracker 配合，自行控制 iframe 的放置。文档仅包含内联 SVG、CSS 和少量原生脚本，不加载 ECharts、字体、图标或 CDN 资源。
@@ -230,7 +232,7 @@ Tracker 会上报当前页面 hostname。服务端以已经通过 Origin 校验�
 1. 在站点设置中填写**宿主页面的来源**，例如 `https://blog.example.com`。协议、主机和非默认端口都要匹配，路径不属于来源。脚本的地址使用统计服务的 Base URL，保留部署子路径。
 2. 用普通浏览器打开宿主页面。在开发者工具的网络面板检查脚本是否加载。使用 `tracker.js` 或 `widget.js` 时，查找 `POST /api/v1/sites/<SITE-ID>/pageviews`，子路径部署时加上前缀。`map.js` 本身不发送采集请求，`widget.svg` 通过图片请求有条件地记录访问。
 3. 回到后台「访问明细」，按站点和访问路径核对新记录。HTTP 204 也可能表示已过滤机器人或已暂停采集。遇到 403 先检查允许来源，404 检查 Site ID 和子路径，429 表示请求过于频繁。没有请求时检查 CSP、浏览器扩展和脚本放置位置。
-4. 显示地图需要开启站点的公开展示。私有站点可单独使用 `tracker.js`。若明细有记录但没有点位，检查定位覆盖率及坐标，公开 SVG 还可能缓存五分钟。
+4. 显示地图需要开启站点的公开展示。私有站点可单独使用 `tracker.js`。若明细有记录但没有点位，检查定位覆盖率及坐标。写入成功后，可重新打开原只读地图地址核对总数。
 
 ### 单页应用
 
@@ -279,7 +281,9 @@ bg=transparent
 
 URL 参数只覆写当前请求，不会改变保存的 Map Preset。
 
-等价参数会归一化为同一个 SVG 缓存项。公开地图返回 `ETag` 并缓存 5 分钟，因此新 Pageview 最多需要约 5 分钟反映到已有地图 URL。服务限制每个 Site 最多 256 个变体、全局最多 32 MiB，并合并同一变体的并发首次渲染。
+访问写入成功后，该站点各参数组合的地图会在下次请求时更新。持续访问时，同一变体的重绘至少间隔半秒。交互地图最多复用 30 秒内的渲染结果，静态 SVG 最多复用 60 秒。浏览器通过 `ETag` 重新验证只读地图。
+
+交互地图加载已满 30 秒时，切回标签页或滚回地图会触发一次只读刷新。控件不会持续轮询或重复计数。如果 `tracker.js` 完成上报时同站的只读 iframe 已经开始加载，它会通知对应控件刷新。请允许 iframe 运行脚本。图片模式的 `widget.svg` 每次有效 GET 都可能记录访问，因此不会自动刷新。
 
 ## GeoIP
 
@@ -480,7 +484,7 @@ visitortrace update apply --config "$HOME/.config/visitortrace/config.json"
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.2-linux-amd64 \
+  --binary ./visitortrace-0.7.3-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

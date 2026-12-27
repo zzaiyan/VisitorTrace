@@ -3,45 +3,71 @@ package server
 import (
 	"container/list"
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	mapCacheTTL            = 5 * time.Minute
+	widgetCacheTTL         = 30 * time.Second
+	svgCacheTTL            = time.Minute
+	mapRefreshInterval     = 500 * time.Millisecond
 	mapCacheMaxBytes       = 32 * 1024 * 1024
 	mapCacheMaxSiteEntries = 256
+	publicMapCacheControl  = "public, no-cache, must-revalidate"
 )
 
 type mapCache struct {
-	mu          sync.Mutex
-	entries     map[string]*list.Element
-	order       *list.List
-	siteEntries map[string]int
-	bytes       int
-	flights     map[string]*mapCacheFlight
-	generations map[string]uint64
+	mu      sync.Mutex
+	entries map[string]*list.Element
+	order   *list.List
+	sites   map[string]*mapCacheSite
+	bytes   int
+	flights map[string]*mapCacheFlight
 }
 
-func (c *mapCache) deleteSite(siteID string) {
+type mapCacheSite struct {
+	version uint64
+	entries int
+	flights int
+}
+
+// Writes never scan the LRU or allocate state for sites with no maps.
+func (c *mapCache) markDirty(siteID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.generations[siteID]++
-	prefix := siteID + "|"
-	for key, element := range c.entries {
-		if strings.HasPrefix(key, prefix) {
-			c.remove(element)
-		}
+	if site := c.sites[siteID]; site != nil {
+		site.version++
 	}
 }
 
+// Administrative changes invalidate even pending renders. New requests
+// must neither join an old flight nor let it publish over its replacement.
+func (c *mapCache) deleteSite(siteID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, element := range c.entries {
+		if element.Value.(mapCacheItem).siteID == siteID {
+			c.remove(element)
+		}
+	}
+	for key := range c.flights {
+		if strings.HasPrefix(key, siteID+"|") {
+			delete(c.flights, key)
+		}
+	}
+	delete(c.sites, siteID)
+}
+
 type mapCacheItem struct {
-	key       string
-	siteID    string
-	body      []byte
-	etag      string
-	expiresAt time.Time
+	key          string
+	siteID       string
+	body         []byte
+	etag         string
+	renderedAt   time.Time
+	refreshAfter time.Time
+	version      uint64
 }
 
 type mapCacheFlight struct {
@@ -52,93 +78,120 @@ type mapCacheFlight struct {
 
 func newMapCache() *mapCache {
 	return &mapCache{
-		entries: make(map[string]*list.Element), order: list.New(), siteEntries: make(map[string]int),
-		flights: make(map[string]*mapCacheFlight), generations: make(map[string]uint64),
+		entries: make(map[string]*list.Element), order: list.New(), sites: make(map[string]*mapCacheSite),
+		flights: make(map[string]*mapCacheFlight),
 	}
 }
 
-func (c *mapCache) get(key string, now time.Time) (mapCacheItem, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.getLocked(key, now)
-}
-
-func (c *mapCache) getLocked(key string, now time.Time) (mapCacheItem, bool) {
-	element, ok := c.entries[key]
-	if !ok {
-		return mapCacheItem{}, false
+func (c *mapCache) siteLocked(siteID string) *mapCacheSite {
+	if c.sites[siteID] == nil {
+		c.sites[siteID] = &mapCacheSite{}
 	}
-	item := element.Value.(mapCacheItem)
-	if !now.Before(item.expiresAt) {
-		c.remove(element)
-		return mapCacheItem{}, false
-	}
-	c.order.MoveToFront(element)
-	return item, true
+	return c.sites[siteID]
 }
 
-func (c *mapCache) put(key string, item mapCacheItem) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.putLocked(key, item)
-}
-
-func (c *mapCache) putLocked(key string, item mapCacheItem) {
-	if old, ok := c.entries[key]; ok {
+func (c *mapCache) putLocked(item mapCacheItem) {
+	if old := c.entries[item.key]; old != nil {
 		c.remove(old)
 	}
 	if len(item.body) > mapCacheMaxBytes {
 		return
 	}
-	item.key = key
-	if item.siteID == "" {
-		item.siteID, _, _ = strings.Cut(key, "|")
-	}
-	element := c.order.PushFront(item)
-	c.entries[key] = element
+	c.entries[item.key] = c.order.PushFront(item)
 	c.bytes += len(item.body)
-	c.siteEntries[item.siteID]++
-	for c.siteEntries[item.siteID] > mapCacheMaxSiteEntries {
-		if oldest := c.oldestForSite(item.siteID); oldest != nil {
-			c.remove(oldest)
-		}
+	site := c.siteLocked(item.siteID)
+	site.entries++
+	for site.entries > mapCacheMaxSiteEntries {
+		c.remove(c.oldestForSite(item.siteID))
 	}
 	for c.bytes > mapCacheMaxBytes {
 		c.remove(c.order.Back())
 	}
 }
 
-func (c *mapCache) getOrRender(ctx context.Context, key, siteID string, now time.Time, render func() (mapCacheItem, error)) (mapCacheItem, error) {
+func (c *mapCache) getOrRender(ctx context.Context, key, siteID string, ttl time.Duration, render func() (mapCacheItem, error)) (mapCacheItem, error) {
 	c.mu.Lock()
-	if item, ok := c.getLocked(key, now); ok {
-		c.mu.Unlock()
-		return item, nil
-	}
-	if flight, ok := c.flights[key]; ok {
+	site := c.siteLocked(siteID)
+	// Wait only for writes committed before this request. Chasing the
+	// latest write on every wakeup would starve readers on busy sites.
+	required := site.version
+	for flight := c.flights[key]; flight != nil; flight = c.flights[key] {
 		c.mu.Unlock()
 		select {
-		case <-flight.done:
-			return flight.item, flight.err
 		case <-ctx.Done():
 			return mapCacheItem{}, ctx.Err()
+		case <-flight.done:
+		}
+		if flight.err == nil && flight.item.version >= required {
+			return flight.item, nil
+		}
+		if flight.err != nil && !errors.Is(flight.err, context.Canceled) && !errors.Is(flight.err, context.DeadlineExceeded) {
+			return mapCacheItem{}, flight.err
+		}
+		c.mu.Lock()
+		if c.sites[siteID] != site {
+			c.mu.Unlock()
+			return mapCacheItem{}, context.Canceled
 		}
 	}
+
+	element := c.entries[key]
+	var delay time.Duration
+	if element != nil {
+		item := element.Value.(mapCacheItem)
+		if item.version >= required && time.Since(item.renderedAt) < ttl {
+			c.order.MoveToFront(element)
+			c.mu.Unlock()
+			return item, nil
+		}
+		delay = time.Until(item.refreshAfter)
+	}
+
 	flight := &mapCacheFlight{done: make(chan struct{})}
-	generation := c.generations[siteID]
 	c.flights[key] = flight
+	site.flights++
+	// The first refresh is immediate. Later writes share one timer and
+	// a fixed deadline, which cannot be pushed out by more traffic.
+	if delay > 0 {
+		c.mu.Unlock()
+		select {
+		case <-ctx.Done():
+		case <-time.After(delay):
+		}
+		c.mu.Lock()
+	}
+	version := site.version
+	current := c.flights[key] == flight
 	c.mu.Unlock()
 
-	item, err := render()
-	item.key = key
-	item.siteID = siteID
+	var item mapCacheItem
+	err := ctx.Err()
+	if !current {
+		err = context.Canceled
+	} else if err == nil {
+		start := time.Now()
+		item, err = render()
+		item.key, item.siteID = key, siteID
+		item.version, item.renderedAt = version, start
+		if element != nil {
+			item.refreshAfter = start.Add(mapRefreshInterval)
+		}
+	}
 
 	c.mu.Lock()
-	if err == nil && c.generations[siteID] == generation {
-		c.putLocked(key, item)
+	if c.flights[key] == flight {
+		// A write during render leaves this snapshot dirty. It can
+		// satisfy older readers only, never a post-write request.
+		if err == nil {
+			c.putLocked(item)
+		}
+		delete(c.flights, key)
+		site.flights--
+		if site.entries == 0 && site.flights == 0 {
+			delete(c.sites, siteID)
+		}
 	}
-	flight.item = item
-	flight.err = err
-	delete(c.flights, key)
+	flight.item, flight.err = item, err
 	close(flight.done)
 	c.mu.Unlock()
 	return item, err
@@ -154,15 +207,13 @@ func (c *mapCache) oldestForSite(siteID string) *list.Element {
 }
 
 func (c *mapCache) remove(element *list.Element) {
-	if element == nil {
-		return
-	}
 	item := element.Value.(mapCacheItem)
 	delete(c.entries, item.key)
 	c.order.Remove(element)
 	c.bytes -= len(item.body)
-	c.siteEntries[item.siteID]--
-	if c.siteEntries[item.siteID] <= 0 {
-		delete(c.siteEntries, item.siteID)
+	site := c.sites[item.siteID]
+	site.entries--
+	if site.entries == 0 && site.flights == 0 {
+		delete(c.sites, item.siteID)
 	}
 }

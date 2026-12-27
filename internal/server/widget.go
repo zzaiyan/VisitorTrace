@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/zzaiyan/VisitorTrace/internal/store"
 )
@@ -26,6 +27,7 @@ type widgetFrameData struct {
 	UnknownLabel   string
 	Width          int
 	Height         int
+	RefreshMS      int64
 	SVG            template.HTML
 }
 
@@ -60,7 +62,7 @@ func (s *Server) widgetFrame(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	cached, err := s.renderSiteMap(r.Context(), configuredSite, options)
+	cached, err := s.renderSiteMap(r.Context(), configuredSite, options, widgetCacheTTL)
 	if errors.Is(err, store.ErrPublicationDisabled) {
 		http.Error(w, "public views are disabled", http.StatusNotFound)
 		return
@@ -71,7 +73,7 @@ func (s *Server) widgetFrame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := s.renderWidgetFrame(configuredSite, options.Width, options.Height, cached.body, language)
+	body, err := s.renderWidgetFrame(configuredSite, options.Width, options.Height, cached.body, language, widgetCacheTTL)
 	if err != nil {
 		s.logger.Error("render Interactive Widget page failed", "site_id", siteID, "error", err)
 		http.Error(w, "could not render Interactive Widget", http.StatusInternalServerError)
@@ -79,14 +81,14 @@ func (s *Server) widgetFrame(w http.ResponseWriter, r *http.Request) {
 	}
 	sum := sha256.Sum256(body)
 	etag := fmt.Sprintf("\"%x\"", sum[:16])
-	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.Header().Set("Cache-Control", publicMapCacheControl)
 	setWidgetFrameHeaders(w)
 	w.Header().Set("Vary", "Accept-Language")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writePublicBody(w, r, body, etag)
 }
 
-func (s *Server) renderWidgetFrame(configuredSite store.Site, width, height int, svgBody []byte, language string) ([]byte, error) {
+func (s *Server) renderWidgetFrame(configuredSite store.Site, width, height int, svgBody []byte, language string, refresh time.Duration) ([]byte, error) {
 	var attributionLabels []string
 	for _, attribution := range s.geoIPAttributions() {
 		attributionLabels = append(attributionLabels, attribution.Label)
@@ -107,6 +109,7 @@ func (s *Server) renderWidgetFrame(configuredSite store.Site, width, height int,
 		UnknownLabel:   translate(language, "unknown"),
 		Width:          width,
 		Height:         height,
+		RefreshMS:      refresh.Milliseconds(),
 		SVG:            inlineSVG,
 	}
 	var body bytes.Buffer

@@ -36,15 +36,15 @@ make build
 
 ## Install a Release
 
-GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.7.2` on AMD64:
+GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.7.3` on AMD64:
 
 ```sh
-grep ' visitortrace-0.7.2-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.7.2-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.7.3-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.7.3-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-Replace `0.7.2` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
+Replace `0.7.3` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
 
 ## Initialize
 
@@ -178,6 +178,8 @@ For a subpath deployment, use the Base URL shown in the Admin Console:
 <script async src="https://stats.example.com/visitortrace/embed/widget.js?site_id=SITE_ID"></script>
 ```
 
+The loader waits up to 1.5 seconds for the initial report. Errors, timeouts and filtered visits still allow the map to load. A late success can refresh the map without resending the visit.
+
 The loader sends the Pageview from the parent page, preserving its hostname, path, Origin validation, and local-storage Visitor ID, then lazy-loads the independently rendered iframe. The iframe follows the Map Preset or URL `w`/`h` overrides and reports its effective dimensions back to the loader so responsive layouts retain the projection ratio. Hovering or focusing a city marker shows its PV, UV, and GeoIP attribution. The embedded map has a fixed viewport. Open the full Visitor Overview to pan, zoom or reset the view. On a touch-only device, the first tap on a marker reveals its details and the second opens Visitor Overview; tapping elsewhere without dragging opens Visitor Overview immediately.
 
 `GET /embed/widget?site_id=SITE_ID` is the iframe document used by the loader. It is read-only and never records a second Pageview. It can also be paired directly with the separated Tracker when an application wants to control iframe placement itself. The document contains only inline SVG, CSS, and a small native script; it does not load ECharts, fonts, icons, or CDN resources.
@@ -230,7 +232,7 @@ The Site page provides one-click copy controls for four ready-to-use snippets: *
 1. Set the allowed origin to the **host page origin**, such as `https://blog.example.com`. Match the scheme, host and any non-default port. Omit the page path. Use the analytics service Base URL for the script, including its deployment prefix.
 2. Open the host page in a regular browser. Check the Network panel for the script and, for `tracker.js` or `widget.js`, a `POST /api/v1/sites/<SITE-ID>/pageviews` request under that prefix. The display-only `map.js` sends no collection request. The `widget.svg` image request itself can count a visit.
 3. Confirm the new record in the console by site and path. HTTP 204 can also mean a bot was filtered or collection is paused. For 403 check allowed origins, for 404 check the Site ID and prefix, and for 429 reduce the request rate. If no request appears, check CSP, browser extensions and script placement.
-4. Maps require public publishing. Private sites can use `tracker.js` alone. If a record has no marker, check GeoIP coverage and coordinates. Public SVGs may be cached for five minutes.
+4. Maps require public publishing. Private sites can use `tracker.js` alone. If a record has no marker, check GeoIP coverage and coordinates. After a successful write, reload the read-only map at the same URL to check the latest totals.
 
 ### Client-side navigation
 
@@ -279,7 +281,9 @@ bg=transparent
 
 URL parameters override one response without changing the saved Map Preset.
 
-Equivalent parameters normalize to one SVG cache entry. Public maps return an `ETag` and remain cached for five minutes, so a new Pageview can take up to about five minutes to appear at an existing map URL. The service keeps at most 256 variants per Site and 32 MiB globally and coalesces concurrent first renders of the same variant.
+A recorded visit marks all map variants for that Site for refresh on the next request. Under sustained traffic, refreshes of the same variant are spaced at least half a second apart. The server reuses a snapshot for up to 30 seconds for an interactive map or 60 seconds for a static SVG. Browsers revalidate read-only maps using an `ETag`.
+
+When the tab or map becomes visible again after the map has been open for at least 30 seconds, the interactive frame reloads once. It never polls or records a visit. If `tracker.js` finishes after a matching read-only iframe has started loading, it can notify that frame to refresh. Keep scripts enabled in the iframe for this behavior. There is no automatic refresh of `widget.svg`, since each eligible image GET can count another visit.
 
 ## GeoIP
 
@@ -480,7 +484,7 @@ When a release binary has already been downloaded manually, use the repository s
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.2-linux-amd64 \
+  --binary ./visitortrace-0.7.3-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

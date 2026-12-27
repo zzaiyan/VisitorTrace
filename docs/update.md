@@ -4,6 +4,14 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.7.3 - 2026-12-27
+
+- After a visit is recorded, the next request refreshes that site's maps at their existing URLs. Interactive maps reuse snapshots for up to 30 seconds and static SVGs for up to 60 seconds.
+- The integrated widget waits up to 1.5 seconds for the initial report. A separate tracker can also refresh a read-only iframe that loaded first. Returning to a stale map refreshes it without polling or counting another visit.
+- Image widgets still count eligible GET requests. HEAD requests no longer count as visits.
+
+Upgrading from 0.7.2 requires no database migration, configuration changes or embed edits.
+
 ## 0.7.2 - 2026-12-27
 
 - Site management now shows the 20 most recent visits, up from 8. On desktop the table fits the available height and keeps its header visible while scrolling. On narrow or short screens it scrolls with the page.

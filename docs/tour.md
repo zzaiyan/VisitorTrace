@@ -28,7 +28,7 @@ In Traffic Analytics, select 7 days and enable **Compare periods**. Dashed lines
 
 Search for part of a path, city, or IP. Open **Advanced filters** to narrow the results by hostname, time, or device. The list uses the site time zone. The advanced time filters use UTC. The CSV export covers all matching rows.
 
-**A visit appears in the list but has no marker.** Check location coverage in the administrator analytics view. A country can be known even when the city or its coordinates are missing. Coverage measures how often data is available, not its accuracy. Public maps can be cached for five minutes.
+**A visit appears in the list but has no marker.** Check location coverage in the administrator analytics view. A country can be known even when the city or its coordinates are missing. Coverage measures how often data is available, not its accuracy. Once a visit is recorded, reopening the read-only map refreshes the totals.
 
 ## 4. Configure location providers and map appearance
 

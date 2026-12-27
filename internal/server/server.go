@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"crypto/sha256"
-	"embed"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,7 +32,12 @@ import (
 )
 
 //go:embed assets/tracker.js
-var embeddedAssets embed.FS
+var trackerJS string
+
+//go:embed assets/map.js
+var mapJS string
+
+var widgetJS = []byte(trackerJS + mapJS)
 
 const maxIngestionBody = 2 * 1024
 
@@ -507,15 +512,15 @@ func normalizeReportedHostname(value string) string {
 }
 
 func (s *Server) trackerScript(w http.ResponseWriter, r *http.Request) {
-	s.serveEmbedScript(w, r)
+	s.serveEmbedScript(w, r, []byte(trackerJS))
 }
 
 func (s *Server) mapScript(w http.ResponseWriter, r *http.Request) {
-	s.serveEmbedScript(w, r)
+	s.serveEmbedScript(w, r, []byte(mapJS))
 }
 
 func (s *Server) widgetScript(w http.ResponseWriter, r *http.Request) {
-	s.serveEmbedScript(w, r)
+	s.serveEmbedScript(w, r, widgetJS)
 }
 
 func (s *Server) widgetImage(w http.ResponseWriter, r *http.Request) {
@@ -559,8 +564,10 @@ func (s *Server) widgetImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	s.recordImagePageview(r, configuredSite, explicitPath)
-	cached, err := s.renderSiteMap(r.Context(), configuredSite, options)
+	if r.Method == http.MethodGet {
+		s.recordImagePageview(r, configuredSite, explicitPath)
+	}
+	cached, err := s.renderSiteMap(r.Context(), configuredSite, options, svgCacheTTL)
 	if errors.Is(err, store.ErrPublicationDisabled) {
 		http.Error(w, "public views are disabled", http.StatusNotFound)
 		return
@@ -636,6 +643,9 @@ func (s *Server) recordResolvedPageview(ctx context.Context, configuredSite stor
 		Browser:          classification.Browser,
 		CollectionMethod: method,
 	})
+	if err == nil {
+		s.mapCache.markDirty(configuredSite.ID)
+	}
 	return err
 }
 
@@ -647,7 +657,7 @@ func cloneQuery(values url.Values) url.Values {
 	return result
 }
 
-func (s *Server) serveEmbedScript(w http.ResponseWriter, r *http.Request) {
+func (s *Server) serveEmbedScript(w http.ResponseWriter, r *http.Request, data []byte) {
 	siteID := strings.TrimSpace(r.URL.Query().Get("site_id"))
 	if siteID == "" {
 		http.Error(w, "site_id is required", http.StatusBadRequest)
@@ -655,11 +665,6 @@ func (s *Server) serveEmbedScript(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := s.Store.GetSite(r.Context(), siteID); err != nil {
 		http.Error(w, "unknown Site", http.StatusNotFound)
-		return
-	}
-	data, err := embeddedAssets.ReadFile("assets/tracker.js")
-	if err != nil {
-		http.Error(w, "tracker is unavailable", http.StatusInternalServerError)
 		return
 	}
 	sum := sha256.Sum256(data)
@@ -686,7 +691,7 @@ func (s *Server) mapSVG(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	cached, err := s.renderSiteMap(r.Context(), configuredSite, options)
+	cached, err := s.renderSiteMap(r.Context(), configuredSite, options, svgCacheTTL)
 	if errors.Is(err, store.ErrPublicationDisabled) {
 		http.Error(w, "public views are disabled", http.StatusNotFound)
 		return
@@ -707,10 +712,20 @@ func parseSiteMapOptions(configuredSite store.Site, values url.Values) (maprende
 	return maprender.ParseOptionsWithDefaults(values, preset)
 }
 
-func (s *Server) renderSiteMap(ctx context.Context, configuredSite store.Site, options maprender.Options) (mapCacheItem, error) {
-	key := configuredSite.ID + "|" + options.CacheKey()
-	return s.mapCache.getOrRender(ctx, key, configuredSite.ID, time.Now(), func() (mapCacheItem, error) {
-		data, err := s.Store.PublicMapData(ctx, configuredSite.ID)
+func (s *Server) renderSiteMap(ctx context.Context, configuredSite store.Site, options maprender.Options, ttl time.Duration) (mapCacheItem, error) {
+	return s.renderSiteMapRange(ctx, configuredSite.ID, options, ttl, "", "")
+}
+
+func (s *Server) renderSiteMapRange(ctx context.Context, siteID string, options maprender.Options, ttl time.Duration, start, finish string) (mapCacheItem, error) {
+	key := siteID + "|" + options.CacheKey() + "|" + start + "|" + finish
+	return s.mapCache.getOrRender(ctx, key, siteID, ttl, func() (mapCacheItem, error) {
+		var data store.PublicMapData
+		var err error
+		if start == "" {
+			data, err = s.Store.PublicMapData(ctx, siteID)
+		} else {
+			data, err = s.Store.PublicMapDataRange(ctx, siteID, start, finish)
+		}
 		if err != nil {
 			return mapCacheItem{}, err
 		}
@@ -720,13 +735,13 @@ func (s *Server) renderSiteMap(ctx context.Context, configuredSite store.Site, o
 		}
 		sum := sha256.Sum256(body)
 		return mapCacheItem{
-			body: body, etag: fmt.Sprintf("\"%x\"", sum[:16]), expiresAt: time.Now().Add(mapCacheTTL),
+			body: body, etag: fmt.Sprintf("\"%x\"", sum[:16]),
 		}, nil
 	})
 }
 
 func (s *Server) writeMapResponse(w http.ResponseWriter, r *http.Request, cached mapCacheItem) {
-	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.Header().Set("Cache-Control", publicMapCacheControl)
 	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
 	writePublicBody(w, r, cached.body, cached.etag)
 }
