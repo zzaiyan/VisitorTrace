@@ -17,7 +17,7 @@ VisitorTrace 是一个单进程 Go 服务。运行时使用一个可执行文件
 - `internal/backup`：一致性快照、归档校验与恢复；
 - `internal/maintenance`：进程内定期维护和有界清理调度；
 - `internal/geoip`：面向后端的本地数据库查询（MMDB 与 ip2region xdb），以及各后端到统一地理位置字段的映射。
-- `internal/geoiponline`：默认关闭的在线定位回填（腾讯位置服务、高德、IPinfo、BigDataCloud），本地数据库未命中时按短超时查询并缓存结果。
+- `internal/geoiponline`：按配置查询腾讯位置服务、高德、IPinfo 或 BigDataCloud。在线服务可用作主源、交叉核对源或备用源。查询会向服务商发送 IP，正常响应缓存在进程内。
 - `internal/geoipupdate`：按后端下载、归档解包、校验、原子替换、热加载与回滚。
 - `internal/selfupdate`：签名清单、候选验证、版本切换、启动确认与失败回滚。
 
@@ -63,7 +63,7 @@ make geoip-integration
 | 修改通用页面、导航和图标 | [layout.html](../internal/server/templates/layout.html) 和 [parts](../internal/server/templates/parts/) |
 | 修改站点分区、管理员设置 | [site](../internal/server/templates/site/) 和 [settings](../internal/server/templates/settings/) |
 | 调整配色、排版和响应式布局 | [styles](../internal/server/assets/styles/)，Go 按文件名顺序拼成一个样式表 |
-| 修改页面切换和总览交互 | [app-entry.js](../web/app-entry.js) 和 [console.js](../web/console.js) |
+| 修改页面切换和总览交互 | [app-entry.js](../web/app-entry.js)、[console.js](../web/console.js) 和 [interaction.js](../web/interaction.js) |
 | 调整采集和嵌入行为 | [tracker.js](../internal/server/assets/tracker.js)，直接嵌入 Go |
 
 浏览器切换页面前会发出 `vt:before-swap`，可在这里释放图表和事件监听器。页面和地址更新完成后，通过 `vt:after-swap` 恢复分区和控件状态。需要同时检查直接打开带片段的地址、站内切换、浏览器后退及关闭脚本后的行为。
@@ -76,7 +76,7 @@ make geoip-integration
 make frontend
 ```
 
-该命令使用 `package-lock.json` 安装依赖，生成并提交 `internal/server/assets/` 下的 `app.js`、`analytics.js` 及预压缩的 `.br`、`.gz` 文件。Go 构建直接嵌入这些产物，生产服务器不需要 Node.js，也不会在请求时消耗 CPU 压缩脚本。交互增强失败时必须保留服务端统计、同日期范围 SVG 和基础趋势图。
+该命令使用 `package-lock.json` 安装依赖，生成 `internal/server/assets/` 下的 `app.js`、`analytics.js` 及预压缩的 `.br`、`.gz` 文件。修改前端源码时，请一并提交构建产物。Go 构建直接嵌入这些产物，生产服务器不需要 Node.js，也不会在请求时消耗 CPU 压缩脚本。交互增强失败时必须保留服务端统计、同日期范围 SVG 和基础趋势图。
 
 ## 数据库演进
 
@@ -151,15 +151,15 @@ Release 工作流只把公钥嵌入正式二进制。私钥仅暴露给受 Envir
 
 ```sh
 make build \
-  VERSION=0.7.1 \
+  VERSION=0.7.2 \
   UPDATE_PUBLIC_KEY="BASE64_RAW_ED25519_PUBLIC_KEY"
 ```
 
 发布使用语义化版本标签。确认 `main` 的 CI 通过后创建并推送标签：
 
 ```sh
-git tag -a v0.7.1 -m "VisitorTrace v0.7.1"
-git push origin v0.7.1
+git tag -a v0.7.2 -m "VisitorTrace v0.7.2"
+git push origin v0.7.2
 ```
 
 `.github/workflows/release.yml` 会重新执行测试，使用 `CGO_ENABLED=0` 构建 `visitortrace-<版本>-linux-amd64` 和 `visitortrace-<版本>-linux-arm64`，并将版本、Commit、构建时间、数据库 Schema 和公钥嵌入二进制。工作流从实际文件生成 SHA-256、大小和更新清单，再用最终公钥验签。每个 Release 还会包含未经修改的 GPL 文本和由同一标签 Commit 生成的源码归档，所有文件都纳入 `checksums.txt`。验证完成的文件先上传到草稿 Release，全部成功后才公开；任务重跑可以刷新同一草稿，不能覆盖已经发布的版本。含 `-` 的 SemVer 标签会发布为 prerelease，不会替换稳定版 `releases/latest`。
@@ -168,10 +168,10 @@ git push origin v0.7.1
 
 ```sh
 go run ./tools/release-manifest generate \
-  --version 0.7.1 \
+  --version 0.7.2 \
   --published-at 2026-12-20T00:00:00Z \
-  --asset linux-amd64=dist/visitortrace-0.7.1-linux-amd64 \
-  --asset linux-arm64=dist/visitortrace-0.7.1-linux-arm64 \
+  --asset linux-amd64=dist/visitortrace-0.7.2-linux-amd64 \
+  --asset linux-arm64=dist/visitortrace-0.7.2-linux-arm64 \
   --output manifest.unsigned.json
 
 go run ./tools/release-manifest sign \

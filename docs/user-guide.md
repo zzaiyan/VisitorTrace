@@ -8,9 +8,11 @@ VisitorTrace is a lightweight self-hosted visitor map and Pageview tracker for p
 
 ## Quick Preview
 
-The repository includes a disposable demo that creates a Site and seeds geographically distributed fake data:
+Use Git, Go 1.25 or later and a POSIX shell. The script creates a disposable site with synthetic visits. From an existing checkout, run just the last line.
 
 ```sh
+git clone https://github.com/zzaiyan/VisitorTrace.git
+cd VisitorTrace
 ./tools/preview-demo.sh
 ```
 
@@ -30,31 +32,31 @@ Go 1.25 or newer is required.
 make check
 make build
 ./bin/visitortrace version
-./bin/visitortrace doctor --config "$HOME/.config/visitortrace/config.json"
 ```
 
 ## Install a Release
 
-GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.7.1` on AMD64:
+GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.7.2` on AMD64:
 
 ```sh
-grep ' visitortrace-0.7.1-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.7.1-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.7.2-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.7.2-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-Replace `0.7.1` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
+Replace `0.7.2` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
 
 ## Initialize
 
 ```sh
 ./bin/visitortrace init \
   --data-dir "$HOME/.local/share/visitortrace" \
-  --config "$HOME/.config/visitortrace/config.json" \
-  --geoip /path/to/geoip.mmdb
+  --config "$HOME/.config/visitortrace/config.json"
 ```
 
 Initialization asks for an Administrator password containing at least eight characters. Keep the configuration, SQLite data, and Site HMAC keys in a protected persistent directory.
+
+DB-IP is the default. The service checks the local database at startup. If you already have a compatible DB-IP file, append `--geoip /path/to/geoip.mmdb` to the initialization command.
 
 ## Create a Site
 
@@ -86,6 +88,14 @@ For a production installation with systemd and BT Panel's Nginx/SSL features, co
 
 The default listener is `127.0.0.1:8790`. In production, terminate HTTPS at a reverse proxy. Only explicitly configured `trusted_proxies` may provide forwarded client IP and HTTPS scheme information.
 
+Check liveness and readiness in a second terminal. During the initial database download, `/health/live` can succeed while `/health/ready` returns 503 and `doctor` reports missing GeoIP data. Check the service log before considering any changes. Do not repeat initialization.
+
+```sh
+curl -fsS http://127.0.0.1:8790/health/live
+curl -sS http://127.0.0.1:8790/health/ready
+./bin/visitortrace doctor --config "$HOME/.config/visitortrace/config.json"
+```
+
 ### Base URL and subpath routing
 
 Set **Administrator Settings > Service configuration > Public access** to the public address of the service, for example `https://stats.example.com/visitortrace`. This value is used by Site integration snippets and public links, and its path becomes the application route prefix. Leave it empty when VisitorTrace is deployed at the domain root.
@@ -104,7 +114,9 @@ When a Base URL has a path, prepend that path to each route above.
 
 The Admin Console manages Site settings, collection and publication state, Map Presets, and sensitive Pageview Record fields such as original IP, path, browser, operating system, and Visitor Digest. Visitor Overview exposes aggregate data only.
 
-Site management has a dedicated list at `/admin/sites`; creating a Site is a separate action from that list. Each Site page is organized into an all-history interactive visitor map, integration, settings, Map Preset, recent records, and destructive operations. The map reads Administrator-authorized aggregates and remains available when public publishing is disabled. Site settings group identity and Allowed Origins, counting and retention rules, and collection/publication controls separately. The compact recent-record table loads at most eight rows and keeps only time, collection method, visited page, location, client, and original IP; **View all Site records** opens the complete Pageview Records view with that Site already selected.
+Site management has a dedicated list at `/admin/sites`; creating a Site is a separate action from that list. Each Site page is organized into an all-history interactive visitor map, integration, settings, Map Preset, recent records, and destructive operations. The map reads Administrator-authorized aggregates and remains available when public publishing is disabled. Site settings group identity and Allowed Origins, counting and retention rules, and collection/publication controls separately.
+
+**Recent records** shows up to 20 visits, newest first, with time, collection method, visited page, location, client and original IP. The table adapts to the available desktop height and keeps its header visible as you scroll. On narrow or short screens the list scrolls with the page. Select **View all Site records** to search, filter or export the full set of retained records for that site.
 
 ### Visitor Overview and Traffic Analytics
 
@@ -166,7 +178,7 @@ For a subpath deployment, use the Base URL shown in the Admin Console:
 <script async src="https://stats.example.com/visitortrace/embed/widget.js?site_id=SITE_ID"></script>
 ```
 
-The loader sends the Pageview from the parent page, preserving its hostname, path, Origin validation, and local-storage Visitor ID, then lazy-loads the independently rendered iframe. The iframe follows the Map Preset or URL `w`/`h` overrides and reports its effective dimensions back to the loader so responsive layouts retain the projection ratio. Hovering or focusing a city marker shows its PV, UV, and GeoIP attribution. The map supports pointer dragging, wheel zoom, and touch pan/pinch; its lower-left Reset control restores the world view. On a touch-only device, the first tap on a marker reveals its details and the second opens Visitor Overview; tapping elsewhere without dragging opens Visitor Overview immediately.
+The loader sends the Pageview from the parent page, preserving its hostname, path, Origin validation, and local-storage Visitor ID, then lazy-loads the independently rendered iframe. The iframe follows the Map Preset or URL `w`/`h` overrides and reports its effective dimensions back to the loader so responsive layouts retain the projection ratio. Hovering or focusing a city marker shows its PV, UV, and GeoIP attribution. The embedded map has a fixed viewport. Open the full Visitor Overview to pan, zoom or reset the view. On a touch-only device, the first tap on a marker reveals its details and the second opens Visitor Overview; tapping elsewhere without dragging opens Visitor Overview immediately.
 
 `GET /embed/widget?site_id=SITE_ID` is the iframe document used by the loader. It is read-only and never records a second Pageview. It can also be paired directly with the separated Tracker when an application wants to control iframe placement itself. The document contains only inline SVG, CSS, and a small native script; it does not load ECharts, fonts, icons, or CDN resources.
 
@@ -213,6 +225,13 @@ The separated integration area also provides a display-only Interactive Map load
 
 The Site page provides one-click copy controls for four ready-to-use snippets: **Interactive map + tracking**, **Image map + tracking**, **Tracking only**, and **Interactive map only**. Separate resource-address rows are intentionally omitted because each address is already present in its complete snippet; raw endpoint forms remain documented here for programmatic use.
 
+### Verify collection
+
+1. Set the allowed origin to the **host page origin**, such as `https://blog.example.com`. Match the scheme, host and any non-default port. Omit the page path. Use the analytics service Base URL for the script, including its deployment prefix.
+2. Open the host page in a regular browser. Check the Network panel for the script and, for `tracker.js` or `widget.js`, a `POST /api/v1/sites/<SITE-ID>/pageviews` request under that prefix. The display-only `map.js` sends no collection request. The `widget.svg` image request itself can count a visit.
+3. Confirm the new record in the console by site and path. HTTP 204 can also mean a bot was filtered or collection is paused. For 403 check allowed origins, for 404 check the Site ID and prefix, and for 429 reduce the request rate. If no request appears, check CSP, browser extensions and script placement.
+4. Maps require public publishing. Private sites can use `tracker.js` alone. If a record has no marker, check GeoIP coverage and coordinates. Public SVGs may be cached for five minutes.
+
 ### Client-side navigation
 
 The default tracker reports each site, hostname and path once per document. Reloading the document resets this state.
@@ -242,9 +261,15 @@ The basemap is embedded from `@surbowl/world-geo-json-zh` 2.1.5 and uses English
 
 The Public Map accepts these parameters:
 
-```text
-w h title pv_label uv_label show fs bg land border text marker metric
-```
+| Parameter | Values |
+| --- | --- |
+| `w`, `h`, `fs` | Integer width 160–1200, height 90–800 and font size 8–32 |
+| `title`, `pv_label`, `uv_label` | Up to 40 characters each, with no control characters |
+| `show` | Comma-separated subset of `title,pv,uv`, or `none` to hide all |
+| `bg`, `land`, `border`, `text`, `marker` | Background, land, border, text and marker colors |
+| `metric` | `pv` or `uv` determines marker size |
+
+Supply each parameter once. URL-encode values and use `&amp;` between parameters in HTML attributes.
 
 Colors use six-digit hexadecimal values. Use this value for a transparent background:
 
@@ -277,6 +302,8 @@ Precise also accepts an ordered `geoip_backups` list of other supported backends
 | `dbip` | DB-IP City Lite (`.mmdb.gz`) | Monthly, no credentials |
 | `maxmind` | MaxMind GeoLite2 City (`.tar.gz`) | Automatic, Account ID and License Key required |
 | `ip2location` | IP2Location LITE DB11 MMDB (`.zip`) | Monthly, Download Token required |
+
+### Local databases and credentials
 
 New installations start with credential-free `dbip`; the preset can be changed in Administrator Settings. Offline providers use automatic updates, validation, and atomic activation. Initialize MaxMind with credentials from the MaxMind account portal:
 
@@ -311,6 +338,8 @@ IP2Location publishes the exact download code in the account Download page. `DB1
 
 VisitorTrace checks the configured local databases at startup and every 24 hours. DB-IP and IP2Location use a calendar-month freshness policy; MaxMind is checked after 72 hours. It recognizes raw MMDB, gzip-compressed MMDB, tar.gz, and ZIP by file signature. VisitorTrace bounds downloaded and expanded sizes, verifies the complete MMDB search tree and data section, validates the configured provider's database shape, and only then atomically replaces and hot-loads the database. The prior version remains at `<database_path>.previous`; a failed activation rolls back automatically.
 
+### Updates and queries
+
 Check and update manually with:
 
 ```sh
@@ -320,21 +349,23 @@ Check and update manually with:
 
 The command processes every selected offline dataset by default. Use `--dataset foreign`, `--dataset domestic_b`, `--dataset foreign_b`, or `--dataset backup_<provider>` to update one. `--force` ignores freshness and is required for command-line downloads in **Manual only** mode. A command-line update runs in a separate process, so restart a running service afterward. Built-in automatic updates hot-load the database directly.
 
-Inspect the raw MMDB record for one IP when diagnosing a city-level result:
+Inspect a local MMDB record to diagnose a city-level result. The documentation address below may return no match.
 
 ```sh
 # Use the first selected local MMDB in the current preset.
 ./scripts/query-mmdb.sh --binary ./bin/visitortrace \
   --config "$HOME/.config/visitortrace/config.json" \
-  1.2.3.4
+  192.0.2.1
 
 # Or bypass the configuration and select an MMDB explicitly.
 ./scripts/query-mmdb.sh --binary ./bin/visitortrace \
   --mmdb /path/to/geoip.mmdb \
-  1.2.3.4
+  192.0.2.1
 ```
 
-Use `visitortrace geoip query --dataset foreign IP` to select a local MMDB. Online services and ip2region XDB files do not support raw MMDB queries. The command prints formatted JSON containing the database metadata, the matched CIDR, a `found` flag, and the unmodified MMDB `record` tree. It does not apply VisitorTrace's city-level label normalization. A missing address returns `found: false` and a `null` record. On a deployed system, the same operation can be run directly with the installed executable, for example `sudo -u visitortrace /var/lib/visitortrace/releases/current/visitortrace geoip query --config /etc/visitortrace/config.json 1.2.3.4`.
+Use `visitortrace geoip query --dataset foreign IP` to select a local MMDB. Online services and ip2region XDB files do not support raw MMDB queries. The command prints formatted JSON containing the database metadata, the matched CIDR, a `found` flag, and the unmodified MMDB `record` tree. It does not apply VisitorTrace's city-level label normalization. A missing address returns `found: false` and a `null` record. On a deployed system, the same operation can be run directly with the installed executable, for example `sudo -u visitortrace /var/lib/visitortrace/releases/current/visitortrace geoip query --config /etc/visitortrace/config.json 192.0.2.1`.
+
+### Mirrors and verification
 
 The updater can consume an HTTPS mirror that exposes any supported container and an optional SHA-256 sidecar. Provider credentials are attached only to that provider's exact official hostname and are never sent to a custom mirror. Configure a private or domestic mirror explicitly:
 
@@ -449,7 +480,7 @@ When a release binary has already been downloaded manually, use the repository s
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.1-linux-amd64 \
+  --binary ./visitortrace-0.7.2-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

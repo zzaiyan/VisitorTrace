@@ -734,9 +734,9 @@ func TestAdminLoginAndDashboard(t *testing.T) {
 	if widgetPreviewResponse.Code != http.StatusOK || widgetPreviewResponse.Header().Get("Cache-Control") != "no-store" || !strings.Contains(widgetPreviewBody, `width="480" height="240"`) || !strings.Contains(widgetPreviewBody, `href="/public/`+site.ID+`/analytics"`) || strings.Contains(widgetPreviewBody, `href="/admin/sites/`+site.ID+`/analytics"`) || !strings.Contains(widgetPreviewBody, `id="widget-tooltip"`) || !strings.Contains(widgetPreviewBody, `root.addEventListener("pointerover"`) || !strings.Contains(widgetPreviewBody, `root.addEventListener("dragstart"`) || strings.Contains(widgetPreviewBody, `id="widget-map-controls"`) || strings.Contains(widgetPreviewBody, `addEventListener("wheel"`) || strings.Contains(widgetPreviewBody, `setPointerCapture`) {
 		t.Fatalf("admin Interactive Widget preview = status %d headers %#v body %q", widgetPreviewResponse.Code, widgetPreviewResponse.Header(), widgetPreviewBody)
 	}
-	for index := 0; index < 10; index++ {
+	for index := 0; index < 22; index++ {
 		if _, err := st.RecordPageview(context.Background(), store.PageviewObservation{
-			SiteID: site.ID, OccurredAt: time.Now().UTC().Add(-time.Duration(index) * time.Minute), Path: "/", VisitorDigest: bytes.Repeat([]byte{byte(index + 1)}, 32), OriginalIP: "192.0.2.10", OperatingSystem: "Linux", Browser: "Firefox",
+			SiteID: site.ID, OccurredAt: time.Now().UTC().Add(-time.Duration(index) * time.Minute), Path: fmt.Sprintf("/recent/%02d", index), VisitorDigest: bytes.Repeat([]byte{byte(index + 1)}, 32), OriginalIP: "192.0.2.10", OperatingSystem: "Linux", Browser: "Firefox",
 		}); err != nil {
 			t.Fatalf("seed recent record %d: %v", index, err)
 		}
@@ -758,8 +758,11 @@ func TestAdminLoginAndDashboard(t *testing.T) {
 	if body := sitePageResponse.Body.String(); !strings.Contains(body, `data-reset-preset`) || !strings.Contains(body, "恢复默认") || !strings.Contains(body, `data-default-preset=`) || !strings.Contains(body, "function restoreDefaults()") {
 		t.Fatalf("admin Site page lacks unsaved Map Preset reset control: %q", body)
 	}
-	if count := strings.Count(sitePageResponse.Body.String(), `class="recent-page"`); count != 8 {
-		t.Fatalf("admin Site recent records = %d, want 8", count)
+	if count := strings.Count(sitePageResponse.Body.String(), `class="recent-page"`); count != 20 {
+		t.Fatalf("admin Site recent records = %d, want 20", count)
+	}
+	if body := sitePageResponse.Body.String(); !strings.Contains(body, "/recent/00") || !strings.Contains(body, "/recent/19") || strings.Contains(body, "/recent/20") {
+		t.Fatal("expected the 20 newest records in the Site preview")
 	}
 	if body := sitePageResponse.Body.String(); strings.Contains(body, `name="site_id"`) || strings.Contains(body, `class="endpoint-field"`) || strings.Contains(body, "Visitor Digest") || !strings.Contains(body, `id="preset-image-preview" data-preview-base="/admin/sites/`+site.ID+`/preset-preview.svg" width="640" height="320"`) || !strings.Contains(body, `imagePreview.style.width = width + "px"`) {
 		t.Fatalf("admin Site page retained Site ID confirmation or lacks fixed-size Image fallback: %q", body)

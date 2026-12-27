@@ -573,7 +573,7 @@ func (s *Server) adminSite(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_preset"))
 		return
 	}
-	recent, err := s.Store.RecentPageviewRecords(r.Context(), siteID, 8)
+	recent, err := s.Store.RecentPageviewRecords(r.Context(), siteID, 20)
 	if err != nil {
 		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_records"))
 		return

@@ -18,7 +18,7 @@ Only ports 80 and 443 need to be public. Do not expose the VisitorTrace port to 
 Set the release version and architecture, then download the matching executable and checksum file:
 
 ```sh
-VERSION=0.7.1
+VERSION=0.7.2
 ARCH=amd64
 curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/visitortrace-${VERSION}-linux-${ARCH}"
 curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/checksums.txt"
@@ -59,7 +59,16 @@ Only add addresses that are actual trusted proxies. This setting controls whethe
 
 ### Automated systemd setup
 
-When the release binary is already installed, the repository includes a one-step setup script:
+The helper scripts ship in the matching source archive. If you downloaded only the binary, run these commands in the download directory with the same `VERSION` as above. If you already have the matching source, start in its root directory and skip this block.
+
+```sh
+curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/visitortrace-${VERSION}-source.tar.gz"
+grep " visitortrace-${VERSION}-source.tar.gz$" checksums.txt | sha256sum -c -
+tar -xzf "visitortrace-${VERSION}-source.tar.gz"
+cd "visitortrace-${VERSION}"
+```
+
+After verifying and installing the release binary, run the helper. Once it succeeds, skip manual service unit creation and continue with reverse proxy and backup configuration.
 
 ```sh
 sudo ./scripts/install-systemd.sh --binary /usr/local/bin/visitortrace
@@ -77,7 +86,9 @@ The optional `base_url` is the public URL used in integration snippets and gener
 
 The value must be an absolute HTTP or HTTPS URL without credentials, query parameters, or a fragment. Leave it empty for a root deployment. The same setting is available in **Administrator Settings > Service configuration**. Saving it writes the protected configuration file. Host and scheme changes take effect immediately when the route prefix is unchanged; a route prefix change requires a manual restart from Maintenance and updates. systemd must use `Restart=always`.
 
-Initialize the stable executable path used by one-click updates:
+### Manual setup of the stable executable path
+
+If you skipped the installer script, run this command before creating the systemd unit. Both root and subpath deployments need the stable link.
 
 ```sh
 sudo -u visitortrace /usr/local/bin/visitortrace update bootstrap \
@@ -94,7 +105,7 @@ If the new release binary and `checksums.txt` are already on the server, update 
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.1-linux-amd64 \
+  --binary ./visitortrace-0.7.2-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

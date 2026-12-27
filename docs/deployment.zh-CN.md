@@ -18,7 +18,7 @@
 设置版本和架构，然后下载对应二进制及校验文件：
 
 ```sh
-VERSION=0.7.1
+VERSION=0.7.2
 ARCH=amd64
 curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/visitortrace-${VERSION}-linux-${ARCH}"
 curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/checksums.txt"
@@ -59,7 +59,16 @@ sudo -u visitortrace /usr/local/bin/visitortrace init \
 
 ### 一键配置 systemd
 
-如果已经将发布二进制放置到服务器，可以使用仓库中的一键脚本：
+以下脚本位于同一版本的源码包中，不随单个二进制文件提供。如果只下载了二进制，可在下载目录中继续使用前面的 `VERSION` 变量，校验并解压源码包。已有对应版本源码时直接进入仓库根目录。
+
+```sh
+curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/visitortrace-${VERSION}-source.tar.gz"
+grep " visitortrace-${VERSION}-source.tar.gz$" checksums.txt | sha256sum -c -
+tar -xzf "visitortrace-${VERSION}-source.tar.gz"
+cd "visitortrace-${VERSION}"
+```
+
+确认已安装并校验发布二进制后，运行以下脚本。脚本完成后可以跳过手动创建服务单元的步骤，继续配置反向代理和备份。
 
 ```sh
 sudo ./scripts/install-systemd.sh --binary /usr/local/bin/visitortrace
@@ -77,7 +86,9 @@ sudo ./scripts/install-systemd.sh --binary /usr/local/bin/visitortrace
 
 该值必须是没有凭据、查询参数和片段的完整 HTTP 或 HTTPS URL。根路径部署时可以留空。也可以在后台“管理员设置 > 服务配置”中设置；保存后会写入受保护的配置文件。主机名或协议变更在路由前缀不变时立即生效；路由前缀变更需使用“维护与更新”页底部的按钮主动重启。systemd 必须使用 `Restart=always`。
 
-初始化一键自更新使用的稳定执行路径：
+### 手动初始化稳定执行路径
+
+未使用安装脚本时，创建 systemd 单元前需要执行以下命令。根路径和子路径部署都需要这个稳定链接。
 
 ```sh
 sudo -u visitortrace /usr/local/bin/visitortrace update bootstrap \
@@ -94,7 +105,7 @@ sudo -u visitortrace /usr/local/bin/visitortrace update bootstrap \
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.1-linux-amd64 \
+  --binary ./visitortrace-0.7.2-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

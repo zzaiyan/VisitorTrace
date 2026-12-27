@@ -4,6 +4,13 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.7.2 - 2026-12-27
+
+- Site management now shows the 20 most recent visits, up from 8. On desktop the table fits the available height and keeps its header visible while scrolling. On narrow or short screens it scrolls with the page.
+- The English and Chinese guides now cover first-run checks, verifying collection, embedded map controls and URL options, installing the systemd helpers and how online geolocation is used.
+
+Upgrading from 0.7.1 requires no database migration or configuration changes.
+
 ## 0.7.1 - 2026-12-23
 
 - Keep place names in English across Chinese, English and Japanese records, rankings, maps and widgets. Qualify namesakes where possible. Controls, unknown locations and precision hints still follow the interface language.
