@@ -49,8 +49,23 @@
   line-height: 1.4;
 }
 .site-recent-records {
-  max-height: 320px;
   overflow: auto;
+}
+/* Let the page scroll on compact screens. On desktop, only the table
+   shrinks after the site header, tabs and any progress notice take space. */
+@media (min-width: 1025px) and (min-height: 660px) {
+  .workspace:where(:has(.site-section-nav [href="#records"][aria-current])) {
+    display: flex;
+    flex-direction: column;
+    max-height: 100dvh;
+    padding-bottom: 0;
+  }
+  #records {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-block: 0 16px;
+  }
 }
 .site-recent-records thead th {
   position: sticky;

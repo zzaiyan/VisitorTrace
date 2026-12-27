@@ -17,7 +17,7 @@ Package responsibilities:
 - `internal/backup`: consistent snapshots, archive verification, and restoration;
 - `internal/maintenance`: in-process scheduling and bounded cleanup;
 - `internal/geoip`: provider-aware local database lookup (MMDB and ip2region xdb) with unified location mapping.
-- `internal/geoiponline`: opt-in online lookup fallback (Tencent LBS, Amap, IPinfo, BigDataCloud) that queries with a short timeout and caches results when the local database misses.
+- `internal/geoiponline`: configured online lookups through Tencent LBS, Amap, IPinfo or BigDataCloud. Depending on the preset, an online service can be a primary, cross-check or backup. Queries send the address to the provider and cache successful responses in memory.
 - `internal/geoipupdate`: provider-aware download, archive extraction, verification, atomic activation, hot reload, and rollback.
 - `internal/selfupdate`: signed manifests, candidate checks, release switching, readiness confirmation, and rollback.
 
@@ -63,7 +63,7 @@ Rebuild the Go executable to pick up changes to templates and CSS.
 | Shared layout, navigation, and icons | [layout.html](../internal/server/templates/layout.html) and [parts](../internal/server/templates/parts/) |
 | Site sections and administrator settings | [site](../internal/server/templates/site/) and [settings](../internal/server/templates/settings/) |
 | Colors, typography, and responsive layouts | [styles](../internal/server/assets/styles/), joined in filename order into a single stylesheet |
-| Navigation and dashboard controls | [app-entry.js](../web/app-entry.js) and [console.js](../web/console.js) |
+| Navigation and dashboard controls | [app-entry.js](../web/app-entry.js), [console.js](../web/console.js) and [interaction.js](../web/interaction.js) |
 | Collection and embedded maps | [tracker.js](../internal/server/assets/tracker.js), embedded directly by Go |
 
 Release chart instances and listeners on `vt:before-swap`. Use `vt:after-swap` to restore controls once the new body and URL are in place. Test direct fragment links, in-app navigation, browser history, and the no-script fallback.
@@ -151,15 +151,15 @@ A production binary with self-update enabled can still be built locally:
 
 ```sh
 make build \
-  VERSION=0.7.1 \
+  VERSION=0.7.2 \
   UPDATE_PUBLIC_KEY="BASE64_RAW_ED25519_PUBLIC_KEY"
 ```
 
 Releases use semantic-version tags. Once CI on `main` is green, create and push a tag:
 
 ```sh
-git tag -a v0.7.1 -m "VisitorTrace v0.7.1"
-git push origin v0.7.1
+git tag -a v0.7.2 -m "VisitorTrace v0.7.2"
+git push origin v0.7.2
 ```
 
 `.github/workflows/release.yml` reruns the tests, builds `visitortrace-<version>-linux-amd64` and `visitortrace-<version>-linux-arm64` with `CGO_ENABLED=0`, and embeds the version, commit, build time, database schema, and public key. It derives SHA-256 digests, sizes, and the update manifest from the actual files, then verifies the result with the final public key. Each Release also carries the unmodified GPL text and a source archive generated from the same tagged commit; all files are covered by `checksums.txt`. Verified assets are uploaded to a draft Release and published only after every step succeeds. A rerun can refresh that draft but cannot overwrite an already published release. SemVer tags containing `-` become prereleases and do not replace the stable `releases/latest` target.
@@ -168,10 +168,10 @@ To generate a manifest locally:
 
 ```sh
 go run ./tools/release-manifest generate \
-  --version 0.7.1 \
+  --version 0.7.2 \
   --published-at 2026-12-20T00:00:00Z \
-  --asset linux-amd64=dist/visitortrace-0.7.1-linux-amd64 \
-  --asset linux-arm64=dist/visitortrace-0.7.1-linux-arm64 \
+  --asset linux-amd64=dist/visitortrace-0.7.2-linux-amd64 \
+  --asset linux-arm64=dist/visitortrace-0.7.2-linux-arm64 \
   --output manifest.unsigned.json
 
 go run ./tools/release-manifest sign \

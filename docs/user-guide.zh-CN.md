@@ -8,9 +8,11 @@ VisitorTrace 是面向个人主页、博客和其他小型网站的轻量级自�
 
 ## 快速预览
 
-仓库提供一次性测试环境，自动创建 Site 并写入带经纬度的伪数据：
+安装 Git、Go 1.25 或更新版本，使用 POSIX Shell 运行。脚本自动创建临时站点并写入模拟访问数据。已经在仓库根目录时，只需运行最后一行。
 
 ```sh
+git clone https://github.com/zzaiyan/VisitorTrace.git
+cd VisitorTrace
 ./tools/preview-demo.sh
 ```
 
@@ -30,31 +32,31 @@ VISITORTRACE_LISTEN=127.0.0.1:8791 ./tools/preview-demo.sh
 make check
 make build
 ./bin/visitortrace version
-./bin/visitortrace doctor --config "$HOME/.config/visitortrace/config.json"
 ```
 
 ## 安装发布版
 
-正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.7.1` 的 AMD64 版本：
+正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.7.2` 的 AMD64 版本：
 
 ```sh
-grep ' visitortrace-0.7.1-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.7.1-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.7.2-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.7.2-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-实际安装时将 `0.7.1` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
+实际安装时将 `0.7.2` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
 
 ## 初始化
 
 ```sh
 ./bin/visitortrace init \
   --data-dir "$HOME/.local/share/visitortrace" \
-  --config "$HOME/.config/visitortrace/config.json" \
-  --geoip /path/to/geoip.mmdb
+  --config "$HOME/.config/visitortrace/config.json"
 ```
 
 初始化过程会要求输入至少 8 个字符的管理员密码。配置文件、SQLite 数据和 Site HMAC 密钥应始终位于受保护的持久化目录中。
+
+默认使用 DB-IP，服务启动后自动检查本地库。已有兼容的 DB-IP 文件时可在初始化命令中添加 `--geoip /path/to/geoip.mmdb`。
 
 ## 创建 Site
 
@@ -86,6 +88,14 @@ install -Dm700 visitortrace-0.7.1-linux-amd64 "$HOME/.local/bin/visitortrace"
 
 默认监听 `127.0.0.1:8790`。生产环境应由反向代理终止 HTTPS，并且只有显式配置的 `trusted_proxies` 才能提供转发客户端 IP 和 HTTPS 协议信息。
 
+在另一个终端检查进程与就绪状态。首次自动下载完成前，`/health/live` 可正常响应，而 `/health/ready` 可能返回 503，`doctor` 也可能提示缺少定位库。此时先查看服务日志，无需重复初始化。
+
+```sh
+curl -fsS http://127.0.0.1:8790/health/live
+curl -sS http://127.0.0.1:8790/health/ready
+./bin/visitortrace doctor --config "$HOME/.config/visitortrace/config.json"
+```
+
 ### Base URL 与子路径路由
 
 在“管理员设置 > 服务配置 > 公开访问”中填写服务的公开地址，例如 `https://stats.example.com/visitortrace`。该值用于生成 Site 接入代码和公开链接，其中的路径也会成为应用路由前缀。根路径部署时可以留空。
@@ -104,7 +114,9 @@ install -Dm700 visitortrace-0.7.1-linux-amd64 "$HOME/.local/bin/visitortrace"
 
 Admin Console 可管理 Site 设置、Pageview 接收和公开状态、Map Preset，并查看原始 IP、路径、浏览器、操作系统和 Visitor Digest。访客概览 只展示聚合统计。
 
-站点管理使用独立的 `/admin/sites` 列表，新建 Site 是列表中的单独操作。每个 Site 页面按全部历史的可交互访客地图、接入代码、站点设置、Map Preset、最近记录和危险操作组织；地图读取管理员权限下的聚合数据，即使 Site 已关闭公开展示仍可使用。站点设置进一步分为基本信息与 Allowed Origins、统计与保留规则、采集与公开控制。精简后的最近记录最多读取 8 条，仅保留时间、采集方式、访问页面、位置、客户端和原始 IP；点击“查看该站点全部记录”会进入完整版访问明细，并自动选中当前 Site。
+站点管理使用独立的 `/admin/sites` 列表，新建 Site 是列表中的单独操作。每个 Site 页面按全部历史的可交互访客地图、接入代码、站点设置、Map Preset、最近记录和危险操作组织；地图读取管理员权限下的聚合数据，即使 Site 已关闭公开展示仍可使用。站点设置进一步分为基本信息与 Allowed Origins、统计与保留规则、采集与公开控制。
+
+「最近记录」按时间从新到旧显示最多 20 条访问，包含时间、采集方式、访问页面、位置、客户端和原始 IP。桌面端表格根据可用高度展开，滚动时保留表头。窄屏或较矮的窗口中，列表跟随页面滚动。点击「查看该站点全部记录」，可搜索、筛选或导出该站点保留期内的全部明细。
 
 ### 访客概览与访问分析
 
@@ -166,7 +178,7 @@ Site 页面中的“刷新地理信息”会在后台使用当前 GeoIP 数据�
 <script async src="https://stats.example.com/visitortrace/embed/widget.js?site_id=SITE_ID"></script>
 ```
 
-Loader 从父页面发送 Pageview，因此能保留当前 hostname、path、Origin 校验和 localStorage Visitor ID，随后懒加载独立渲染的 iframe。iframe 使用 Map Preset 或 URL 中的 `w`/`h` 覆写，并把实际尺寸发送给 Loader，使响应式布局保持地图投影比例。鼠标悬浮或键盘聚焦城市点位时会显示 PV、UV 和 GeoIP 署名；地图支持指针拖拽、滚轮缩放和触屏平移/双指缩放，左下角 Reset 控件可恢复世界视图。在纯触屏设备上，第一次点击点位显示详情，第二次打开公开分析；未发生拖拽时点击地图其他位置会直接打开公开分析。
+Loader 从父页面发送 Pageview，因此能保留当前 hostname、path、Origin 校验和 localStorage Visitor ID，随后懒加载独立渲染的 iframe。iframe 使用 Map Preset 或 URL 中的 `w`/`h` 覆写，并把实际尺寸发送给 Loader，使响应式布局保持地图投影比例。鼠标悬浮或键盘聚焦城市点位时会显示 PV、UV 和 GeoIP 署名；嵌入地图保持固定视角。需要平移、缩放或重置时，请打开完整的访客概览。在纯触屏设备上，第一次点击点位显示详情，第二次打开公开分析；未发生拖拽时点击地图其他位置会直接打开公开分析。
 
 `GET /embed/widget?site_id=SITE_ID` 是 Loader 使用的 iframe 文档。该端点只读，不会重复记录 Pageview；应用也可以把它与分离式 Tracker 配合，自行控制 iframe 的放置。文档仅包含内联 SVG、CSS 和少量原生脚本，不加载 ECharts、字体、图标或 CDN 资源。
 
@@ -213,6 +225,13 @@ Tracker 会上报当前页面 hostname。服务端以已经通过 Origin 校验�
 
 站点页面的四种基础接入方式均可一键复制，包括“交互式地图 + 采集”“图片地图 + 采集”“仅采集”和“仅显示交互式地图”。资源地址已经包含在完整代码中，因此不再重复显示；需要编程调用时，可从本节文档查看各原始端点形式。
 
+### 验证接入
+
+1. 在站点设置中填写**宿主页面的来源**，例如 `https://blog.example.com`。协议、主机和非默认端口都要匹配，路径不属于来源。脚本的地址使用统计服务的 Base URL，保留部署子路径。
+2. 用普通浏览器打开宿主页面。在开发者工具的网络面板检查脚本是否加载。使用 `tracker.js` 或 `widget.js` 时，查找 `POST /api/v1/sites/<SITE-ID>/pageviews`，子路径部署时加上前缀。`map.js` 本身不发送采集请求，`widget.svg` 通过图片请求有条件地记录访问。
+3. 回到后台「访问明细」，按站点和访问路径核对新记录。HTTP 204 也可能表示已过滤机器人或已暂停采集。遇到 403 先检查允许来源，404 检查 Site ID 和子路径，429 表示请求过于频繁。没有请求时检查 CSP、浏览器扩展和脚本放置位置。
+4. 显示地图需要开启站点的公开展示。私有站点可单独使用 `tracker.js`。若明细有记录但没有点位，检查定位覆盖率及坐标，公开 SVG 还可能缓存五分钟。
+
 ### 单页应用
 
 普通网页使用默认代码即可。同一份文档内，同一个站点、域名和路径只上报一次。完整刷新会重新计数。
@@ -242,9 +261,15 @@ document.addEventListener("astro:after-swap", () => {
 
 公开地图支持以下参数：
 
-```text
-w h title pv_label uv_label show fs bg land border text marker metric
-```
+| 参数 | 可用值 |
+| --- | --- |
+| `w`、`h`、`fs` | 宽 160–1200，高 90–800，字号 8–32，均为整数 |
+| `title`、`pv_label`、`uv_label` | 每项最多 40 个字符，不含控制字符 |
+| `show` | 用逗号组合 `title,pv,uv`，或用 `none` 全部隐藏 |
+| `bg`、`land`、`border`、`text`、`marker` | 背景、陆地、边界、文字、标记颜色 |
+| `metric` | `pv` 或 `uv`，决定标记大小 |
+
+每个参数只能出现一次。对参数值进行 URL 编码，在 HTML 属性里用 `&amp;` 分隔参数。
 
 颜色使用六位十六进制值，透明背景使用：
 
@@ -277,6 +302,8 @@ URL 参数只覆写当前请求，不会改变保存的 Map Preset。
 | `dbip` | DB-IP City Lite（`.mmdb.gz`） | 每月自动更新，无需凭据 |
 | `maxmind` | MaxMind GeoLite2 City（`.tar.gz`） | 自动更新，需要 Account ID 和 License Key |
 | `ip2location` | IP2Location LITE DB11 MMDB（`.zip`） | 每月自动更新，需要 Download Token |
+
+### 本地库与凭据
 
 初始安装使用无需凭证的 `dbip`；可以在管理员设置中切换方案。离线后端使用自动更新、校验和原子激活流程。MaxMind 可使用账户后台提供的凭据初始化：
 
@@ -311,6 +338,8 @@ IP2Location 会在账户 Download 页面给出准确的下载 code。内置的 L
 
 VisitorTrace 在启动时检查，并每 24 小时再次检查。DB-IP 与 IP2Location 按自然月判断新鲜度，MaxMind 在本地文件超过 72 小时后检查。更新器按文件签名识别原始 MMDB、gzip MMDB、tar.gz 和 ZIP。下载完成后会限制下载与解压后的文件大小、验证完整 MMDB 搜索树和数据区、校验当前后端对应的数据库结构，再原子替换当前文件并热加载。上一版保存在 `<geoip_path>.previous`，激活失败时自动回滚。
 
+### 更新与查询
+
 可人工检查并更新：
 
 ```sh
@@ -320,21 +349,23 @@ VisitorTrace 在启动时检查，并每 24 小时再次检查。DB-IP 与 IP2Lo
 
 命令默认处理全部已选的离线数据集，可用 `--dataset foreign`、`--dataset domestic_b`、`--dataset foreign_b` 或 `--dataset backup_<后端>` 指定一个。`--force` 会忽略新鲜度策略；在“仅手动”模式下也必须带上该参数。命令行更新发生在另一个进程中，若服务正在运行，更新后需要重启服务；服务内置的自动更新会直接热加载。
 
-需要诊断某个 IP 为什么显示成特定城市时，可以查询原始 MMDB 记录：
+排查城市定位时，可以查询本地 MMDB 的原始记录。下方使用文档示例地址，可能查无结果。
 
 ```sh
 # 使用当前方案中第一个已选的本地 MMDB。
 ./scripts/query-mmdb.sh --binary ./bin/visitortrace \
   --config "$HOME/.config/visitortrace/config.json" \
-  1.2.3.4
+  192.0.2.1
 
 # 或直接指定 MMDB，绕过配置文件。
 ./scripts/query-mmdb.sh --binary ./bin/visitortrace \
   --mmdb /path/to/geoip.mmdb \
-  1.2.3.4
+  192.0.2.1
 ```
 
-可用 `visitortrace geoip query --dataset foreign IP` 指定已选的本地 MMDB；在线服务与 ip2region 的 XDB 不支持原始 MMDB 查询。命令输出格式化 JSON，包括数据库元数据、命中的 CIDR、`found` 状态和未修改的 MMDB `record` 字段树。它不会应用 VisitorTrace 的城市级标签规范化。地址未命中时返回 `found: false` 和 `null` 的 `record`。在已部署的服务器上，也可以直接使用已安装的可执行文件，例如 `sudo -u visitortrace /var/lib/visitortrace/releases/current/visitortrace geoip query --config /etc/visitortrace/config.json 1.2.3.4`。
+可用 `visitortrace geoip query --dataset foreign IP` 指定已选的本地 MMDB；在线服务与 ip2region 的 XDB 不支持原始 MMDB 查询。命令输出格式化 JSON，包括数据库元数据、命中的 CIDR、`found` 状态和未修改的 MMDB `record` 字段树。它不会应用 VisitorTrace 的城市级标签规范化。地址未命中时返回 `found: false` 和 `null` 的 `record`。在已部署的服务器上，也可以直接使用已安装的可执行文件，例如 `sudo -u visitortrace /var/lib/visitortrace/releases/current/visitortrace geoip query --config /etc/visitortrace/config.json 192.0.2.1`。
+
+### 镜像与校验
 
 更新器可以使用提供任一受支持容器和可选 SHA-256 sidecar 的 HTTPS 镜像。后端凭据只会附加到对应后端的准确官方主机名，不会发送给自定义镜像。使用私有或国内镜像时可显式配置：
 
@@ -449,7 +480,7 @@ visitortrace update apply --config "$HOME/.config/visitortrace/config.json"
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.1-linux-amd64 \
+  --binary ./visitortrace-0.7.2-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 
