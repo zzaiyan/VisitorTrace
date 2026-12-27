@@ -6,6 +6,7 @@
 
 **给个人主页、博客和小型网站加一张访客地图。**
 
+[![Website](https://img.shields.io/badge/Website-VisitorTrace-5146d8)](https://zzaiyan.com/visitortrace/)
 [![CI](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/zzaiyan/VisitorTrace/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zzaiyan/VisitorTrace?display_name=tag&sort=semver&color=5146d8)](https://github.com/zzaiyan/VisitorTrace/releases)
 [![Go](https://img.shields.io/badge/Go-1.25%2B-2459aa?logo=go&logoColor=white)](./go.mod)
