@@ -30,6 +30,8 @@ const legacyCity = "(CASE WHEN p.city GLOB '*[^ -~]*' THEN vt_english_city(p.cou
 type PageviewFilters struct {
 	LocalStart, LocalEnd string
 	Search               string
+	ExcludeSiteID        string
+	SearchPaths          []string
 	SiteID               string
 	OccurredFrom         *time.Time
 	OccurredTo           *time.Time
@@ -137,8 +139,18 @@ func pageviewRecordQuery(filters PageviewFilters) (string, []any) {
 		args = append(args, value)
 	}
 	if filters.Search != "" {
-		query += " AND (instr(lower(p.path),lower(?))>0 OR instr(lower(p.city),lower(?))>0 OR instr(lower(p.original_ip),lower(?))>0 OR instr(lower(" + legacyCity + "),lower(?))>0)"
+		query += " AND (instr(lower(p.path),lower(?))>0 OR instr(lower(p.city),lower(?))>0 OR instr(lower(p.original_ip),lower(?))>0 OR instr(lower(" + legacyCity + "),lower(?))>0"
 		args = append(args, filters.Search, filters.Search, filters.Search, filters.Search)
+		if len(filters.SearchPaths) > 0 {
+			query += " OR p.path IN (?" + strings.Repeat(",?", len(filters.SearchPaths)-1) + ")"
+			for _, path := range filters.SearchPaths {
+				args = append(args, path)
+			}
+		}
+		query += ")"
+	}
+	if filters.ExcludeSiteID != "" {
+		add("p.site_id <> ?", filters.ExcludeSiteID)
 	}
 	if filters.SiteID != "" {
 		add("p.site_id = ?", filters.SiteID)

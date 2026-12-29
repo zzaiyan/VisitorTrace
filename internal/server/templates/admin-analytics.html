@@ -1,9 +1,20 @@
 {{define "content"}}
 <header class="page-header analytics-heading">
-  <div><p class="report-caption">{{t "aggregate_analytics"}}</p><h1>{{.Site.Name}}</h1><p class="subhead">{{.Analytics.StartDate}} {{t "date_to"}} {{.Analytics.EndDate}}</p></div>
+  <div><p class="report-caption">{{if .PageNames.Self}}{{t "self_tracking"}} · {{end}}{{t "aggregate_analytics"}}</p><h1>{{.Site.Name}}</h1><p class="subhead">{{.Analytics.StartDate}} {{t "date_to"}} {{.Analytics.EndDate}}</p></div>
   <div class="header-actions"><a class="button ghost" href="{{appPath (printf "/admin/sites/%s" .Site.ID)}}">{{t "back_to_site"}}</a>{{if .Site.PublishPublic}}<a class="button ghost" href="{{appPath (printf "/public/%s/analytics" .Site.ID)}}" target="_blank" rel="noopener">{{t "public_analytics"}}</a>{{end}}</div>
 </header>
 {{template "report-controls" .}}
+<section class="report-grid report-geography">
+  {{template "report-totals" .}}
+  <div class="analytics-map">
+    <div class="section-heading"><h2>{{t "geographic_distribution"}}</h2></div>
+    {{template "interactive-atlas" .}}
+    {{if not .Analytics.MapPoints}}<p class="muted">{{t "no_geo"}}</p>{{end}}
+    {{template "geoip-attributions" .}}
+    <noscript><p class="muted">{{t "geographic_distribution"}}</p></noscript>
+  </div>
+  {{template "location-coverage" .}}
+</section>
 {{template "trend-panel" .}}
 {{if .Analytics.DeduplicationRules}}<section class="rule-change-band" aria-label="{{t "counting_rule_changes"}}"><strong>{{t "counting_rule_changes"}}</strong>{{range .Analytics.DeduplicationRules}}<span>{{t "effective_from"}} {{.EffectiveDate}} · {{.WindowDays}} {{t "days"}}</span>{{end}}</section>{{end}}
 <section class="report-actions">
@@ -39,7 +50,7 @@
         <tr data-value="{{.Value}}">
           <td>
             {{$url := recordsURL $.Analytics $kind .Value}}
-            {{if $url}}<a href="{{$url}}">{{if eq $kind "city" "country"}}{{geoLabel .Value}}{{else}}{{.Value}}{{end}}</a>{{else}}{{t "unknown"}}{{end}}
+            {{if $url}}<a href="{{$url}}">{{if eq $kind "city" "country"}}{{geoLabel .Value}}{{else if eq $kind "path"}}{{$.PageNames.Label .Value}}{{else}}{{.Value}}{{end}}</a>{{else}}{{t "unknown"}}{{end}}
           </td>
           <td>{{.Pageviews}}</td>
           <td>{{.UniqueVisitors}}</td>
@@ -49,13 +60,6 @@
     </table>
   </div>
   {{end}}
-  <div class="analytics-map">
-    <div class="section-heading"><h2>{{t "geographic_distribution"}}</h2></div>
-    {{template "interactive-atlas" .}}
-    {{template "geoip-attributions" .}}
-    <noscript><p class="muted">{{t "geographic_distribution"}}</p></noscript>
-  </div>
-  {{template "location-coverage" .}}
 </section>
 {{template "analytics-scripts" .}}
 {{end}}

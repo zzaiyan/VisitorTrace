@@ -20,14 +20,14 @@ Add an interactive map to your footer or keep your traffic reports private. Visi
 
 <p align="center">
   <img src="./docs/images/analytics-en.png" width="100%" alt="Visitor Overview with summary counts and a world map">
-  <br><sub>Visitor Overview with simulated traffic. Screenshots show the source tree and may differ from the latest release.</sub>
+  <br><sub>Visitor Overview · VisitorTrace 0.8.0 · Simulated traffic</sub>
 </p>
 
 ## What you can do
 
 - **Explore visits over time.** Select a date range to update the map, trends, and rankings together. The console shows how many visits have a known country, city, or map position.
 - **Choose how IPs are located.** Run entirely from local databases or combine them with online services. Configure separate providers for traffic inside and outside China.
-- **Manage several sites.** Give each site its own allowed origins, time zone, visitor counting window, and publication settings.
+- **Manage several sites.** Organize sites into named groups, drag to reorder, and switch between cards and a list. Each site has its own allowed origins, time zone, counting window and publication settings.
 - **Run one service.** A Go binary embeds the UI and world map. SQLite stores records and aggregates. Backups, restores, and signed updates are built in. Production needs neither Node.js nor a separate database server.
 
 [Tour the console, records, and mobile layout](./docs/tour.md)

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +45,8 @@ type recordFilterValues struct {
 }
 
 type recordsPageData struct {
+	SelfID    string
+	PageNames overviewNames
 	pageLayout
 	Sites        []store.Site
 	Records      []store.PageviewRecord
@@ -57,6 +60,31 @@ type recordCursorEnvelope struct {
 	OccurredAt string `json:"occurred_at"`
 	ID         int64  `json:"id"`
 	Filter     string `json:"filter"`
+}
+
+// Apply the same scope to the HTML list, its cursors and the filtered export.
+func (s *Server) scopeRecords(filters *store.PageviewFilters, sites []store.Site) (string, overviewNames) {
+	self := s.trackingID(s.effectiveSettings())
+	if self == "" || !siteInList(sites, self) {
+		return "", nil
+	}
+	if filters.SiteID == "" {
+		filters.ExcludeSiteID = self
+	}
+	if filters.SiteID != self {
+		return self, nil
+	}
+	names := s.overviewNames(sites, self)
+	if filters.Search != "" {
+		q := strings.ToLower(filters.Search)
+		for path, name := range names {
+			if strings.Contains(strings.ToLower(name), q) {
+				filters.SearchPaths = append(filters.SearchPaths, path)
+			}
+		}
+		slices.Sort(filters.SearchPaths)
+	}
+	return self, names
 }
 
 func (s *Server) adminRecords(w http.ResponseWriter, r *http.Request) {
@@ -78,6 +106,7 @@ func (s *Server) adminRecords(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, translate(adminLanguage(r), "err_site_not_found"))
 		return
 	}
+	self, names := s.scopeRecords(&filters, sites)
 	fingerprint := recordFilterFingerprint(filters, values.Limit)
 	var cursor *store.PageviewCursor
 	direction := r.URL.Query().Get("direction")
@@ -107,6 +136,7 @@ func (s *Server) adminRecords(w http.ResponseWriter, r *http.Request) {
 	}
 	recordCSVURL = s.appPath(recordCSVURL)
 	data := recordsPageData{
+		SelfID: self, PageNames: names,
 		pageLayout: s.adminLayout(r, session, translate(adminLanguage(r), "records"), "records"),
 		Sites:      sites, Records: page.Records, Filters: values,
 		RecordCSVURL: recordCSVURL,
@@ -142,6 +172,12 @@ func (s *Server) adminRecordsCSV(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, translate(adminLanguage(r), err.Error()), http.StatusBadRequest)
 		return
 	}
+	sites, err := s.Store.ListSites(r.Context())
+	if err != nil {
+		http.Error(w, translate(adminLanguage(r), "err_read_sites"), http.StatusInternalServerError)
+		return
+	}
+	s.scopeRecords(&filters, sites)
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="visitortrace-pageviews.csv"`)
 	w.Header().Set("Cache-Control", "no-store")

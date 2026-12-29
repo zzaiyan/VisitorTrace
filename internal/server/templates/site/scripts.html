@@ -236,6 +236,7 @@
     return copied;
   }
   document.querySelectorAll(".copy-button").forEach(function (button) {
+    var resetCopy;
     button.addEventListener("click", function () {
       var target = document.getElementById(button.dataset.copyTarget);
       if (!target) return;
@@ -244,7 +245,8 @@
         button.title = copiedLabel;
         button.setAttribute("aria-label", copiedLabel);
         button.classList.add("copied");
-        window.setTimeout(function () {
+        clearTimeout(resetCopy);
+        resetCopy = window.setTimeout(function () {
           button.title = copyLabel;
           button.setAttribute("aria-label", copyLabel);
           button.classList.remove("copied");

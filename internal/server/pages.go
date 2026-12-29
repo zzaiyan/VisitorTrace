@@ -92,6 +92,7 @@ type siteSummary struct {
 type adminDashboardData struct {
 	pageLayout
 	Sites       []store.SiteActivity
+	Self        *store.SiteActivity
 	Days        [7]store.DailyMetric
 	ActiveSites int
 	MaxPV       int64
@@ -100,10 +101,14 @@ type adminDashboardData struct {
 
 type adminSitesData struct {
 	pageLayout
-	Sites []siteSummary
+	Sections []siteSection
+	Revision string
+	Self     *siteSummary
+	Count    int
 }
 
 type adminSiteData struct {
+	PageNames overviewNames
 	pageLayout
 	Site             store.Site
 	Overview         store.SiteOverview
@@ -177,6 +182,7 @@ type publicAnalyticsData struct {
 }
 
 type adminAnalyticsData struct {
+	PageNames            overviewNames
 	Rankings             []reportRanking
 	Metrics              []changeMetric
 	RetentionGap         bool
@@ -311,8 +317,14 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_sites"))
 		return
 	}
-	result := adminDashboardData{pageLayout: s.adminLayout(r, session, translate(adminLanguage(r), "dashboard"), "dashboard"), Sites: sites, MaxPV: 1}
+	result := adminDashboardData{pageLayout: s.adminLayout(r, session, translate(adminLanguage(r), "dashboard"), "dashboard"), MaxPV: 1}
+	self := s.trackingID(s.effectiveSettings())
 	for _, site := range sites {
+		if site.ID == self {
+			result.Self = &site
+			continue
+		}
+		result.Sites = append(result.Sites, site)
 		if site.Days[6].Pageviews > 0 {
 			result.ActiveSites++
 		}
@@ -343,6 +355,14 @@ func (s *Server) adminSites(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_site_stats"))
 		return
 	}
+	self := s.trackingID(s.effectiveSettings())
+	layout, err := s.Store.SiteLayout(r.Context(), sites, self)
+	if err != nil {
+		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_sites"))
+		return
+	}
+	result.Revision = layout.Revision()
+	cards := make(map[string]siteSummary)
 	for _, site := range sites {
 		overview := overviews[site.ID]
 		preset, err := maprender.ParsePresetJSON(site.MapPresetJSON)
@@ -350,7 +370,20 @@ func (s *Server) adminSites(w http.ResponseWriter, r *http.Request) {
 			s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_preset"))
 			return
 		}
-		result.Sites = append(result.Sites, siteSummary{Site: site, Overview: overview, Preset: preset, MapPreviewURL: s.appPath("/admin/sites/" + site.ID + "/preset-preview.svg")})
+		card := siteSummary{Site: site, Overview: overview, Preset: preset, MapPreviewURL: s.appPath("/admin/sites/" + site.ID + "/preset-preview.svg")}
+		if site.ID == self {
+			result.Self = &card
+			continue
+		}
+		cards[site.ID] = card
+	}
+	result.Count = len(cards)
+	for _, group := range layout {
+		section := siteSection{Name: group.Name}
+		for _, id := range group.IDs {
+			section.Sites = append(section.Sites, cards[id])
+		}
+		result.Sections = append(result.Sections, section)
 	}
 	result.Flash = adminFlash(r)
 	s.renderPage(w, r, "sites", result)
@@ -578,7 +611,13 @@ func (s *Server) adminSite(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_records"))
 		return
 	}
+	names, err := s.siteOverviewNames(r, siteID)
+	if err != nil {
+		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_sites"))
+		return
+	}
 	data := adminSiteData{
+		PageNames:  names,
 		pageLayout: s.adminLayout(r, session, site.Name, "sites"), Site: site, Overview: overview,
 		Preset: preset, DefaultPreset: maprender.DefaultOptions(), ChartJSON: chartJSON, Recent: recent, OriginsText: strings.Join(site.AllowedOrigins, "\n"),
 		MapPreviewURL: s.appPath("/admin/sites/" + site.ID + "/preset-preview.svg"), WidgetPreviewURL: s.appPath("/admin/sites/" + site.ID + "/preset-preview"), MapAspect: maprender.MapAspect, BaseURL: s.externalBaseURL(r), Saved: adminFlash(r),
@@ -876,8 +915,23 @@ func (s *Server) adminSiteAnalytics(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_encode_analytics"))
 		return
 	}
+	names, err := s.siteOverviewNames(r, siteID)
+	if err != nil {
+		s.renderError(w, r, http.StatusInternalServerError, translate(lang, "err_read_sites"))
+		return
+	}
+	reports := rankings(analytics)
+	if names != nil {
+		for i := range reports {
+			if reports[i].Kind == "path" {
+				reports[i].Title = "public_pages"
+				reports[i].Label = "visit_page"
+			}
+		}
+	}
 	s.renderPage(w, r, "admin-analytics", adminAnalyticsData{
-		Rankings: rankings(analytics), Metrics: trafficMetrics(analytics, lang), RetentionGap: retentionGap(site, start),
+		PageNames: names,
+		Rankings:  reports, Metrics: trafficMetrics(analytics, lang), RetentionGap: retentionGap(site, start),
 		PriorStart: periodStart(analytics.Previous), PriorEnd: periodEnd(analytics.Previous),
 		pageLayout: s.adminLayout(r, session, site.Name+" · "+translate(adminLanguage(r), "aggregate_analytics"), "sites"),
 		Site:       site, Analytics: analytics, Range: rangeName, ChartJSON: chartJSON,

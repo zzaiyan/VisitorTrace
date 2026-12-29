@@ -1,16 +1,16 @@
 {
   "format_version": 1,
-  "version": "0.7.3",
-  "published_at": "2026-12-27T00:00:00Z",
+  "version": "0.8.0",
+  "published_at": "2026-12-29T00:00:00Z",
   "schema_version": 13,
   "assets": {
     "linux-amd64": {
-      "url": "visitortrace-0.7.3-linux-amd64",
+      "url": "visitortrace-0.8.0-linux-amd64",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "size": 1
     },
     "linux-arm64": {
-      "url": "visitortrace-0.7.3-linux-arm64",
+      "url": "visitortrace-0.8.0-linux-arm64",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "size": 1
     }

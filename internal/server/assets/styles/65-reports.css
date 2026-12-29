@@ -201,6 +201,25 @@
 .report-actions select {
   height: 40px;
 }
+.report-geography {
+  grid-template-columns: minmax(0, 1fr) clamp(240px, 21vw, 310px);
+}
+.report-geography .report-totals,
+.report-geography .metric-note {
+  grid-column: 1/-1;
+  margin-bottom: 0;
+}
+.report-geography .coverage {
+  display: flex;
+  flex-direction: column;
+}
+.report-geography .coverage dl {
+  flex: 1;
+  align-content: space-evenly;
+}
+.report-geography .coverage dd {
+  font-size: clamp(16px, 1.45vw, 22px);
+}
 .report-grid .coverage {
   margin: 0;
 }
@@ -239,6 +258,14 @@
   background: white;
   color: var(--ink);
 }
+@media (max-width: 1110px) {
+  .report-geography {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .report-geography .coverage dl {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 @media (max-width: 1024px) {
   .local-dates {
     grid-row: 3;
@@ -252,6 +279,12 @@
   .report-grid {
     grid-template-columns: 1fr;
     gap: 14px;
+  }
+  .report-geography .analytics-map {
+    order: -1;
+  }
+  .report-geography .coverage dl {
+    grid-template-columns: 1fr 1fr;
   }
   .atlas-stats {
     grid-template-columns: 1fr 1fr;

@@ -1,7 +1,7 @@
 {{define "copy-icon"}}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"></rect><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"></path></svg>{{end}}
 {{define "content"}}
 <header class="page-header site-heading">
-  <div><div class="site-breadcrumb"><a href="{{appPath "/admin/sites"}}">{{t "sites"}}</a><span>/</span><code>{{.Site.ID}}</code></div><h1>{{.Site.Name}}</h1><p class="subhead">{{.Site.Timezone}} · {{len .Site.AllowedOrigins}} {{t "allowed_origins_count"}}</p></div>
+  <div><div class="site-breadcrumb"><a href="{{appPath "/admin/sites"}}">{{t "sites"}}</a><span>/</span>{{if .PageNames.Self}}{{t "self_tracking"}}<span>/</span>{{end}}<code>{{.Site.ID}}</code></div><h1>{{.Site.Name}}</h1><p class="subhead">{{.Site.Timezone}} · {{len .Site.AllowedOrigins}} {{t "allowed_origins_count"}}</p></div>
   <div class="header-actions"><a class="button ghost" href="{{appPath (printf "/admin/sites/%s/analytics" .Site.ID)}}">{{t "aggregate_analytics"}}</a>{{if .Site.PublishPublic}}<a class="button ghost" href="{{appPath (printf "/public/%s/analytics" .Site.ID)}}" target="_blank" rel="noopener">{{t "public_analytics"}}</a>{{end}}</div>
 </header>
 {{if .Saved}}<div class="notice success" role="status">{{.Saved}}</div>{{end}}
