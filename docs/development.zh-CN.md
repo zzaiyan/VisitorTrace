@@ -70,7 +70,7 @@ make geoip-integration
 
 [品牌图标](../internal/server/assets/mark.svg) 同时用于导航和浏览器标签页。若需要重新生成头图和登录页插图，在可用 `playwright-core` 和 Chromium 的环境中从仓库根目录运行 `CHROME_BIN=/path/to/chrome node tools/build-brand.cjs`。脚本使用项目底图绘制装饰性网点，实际统计地图保留原始几何。导览截图只使用本地演示数据。
 
-修改浏览器脚本后，使用 Node.js 24 构建。`web/analytics-entry.js` 使用 ECharts 的按需模块，`web/assets/world.geo.json` 与 SVG 底图来自同一锁定版本的社区数据 `@surbowl/world-geo-json-zh` 2.1.5（见[底图来源](../tools/basemap/README.md)），生成时保留小岛屿和十段线多边形。执行：
+修改浏览器脚本后，使用 Node.js 24 构建。`web/analytics-entry.js` 使用 ECharts 的按需模块，`web/assets/world.geo.json` 与 SVG 底图来自同一锁定版本的社区数据 `@surbowl/world-geo-json-zh` 2.1.5（见[底图来源](../tools/basemap/README.md)），生成时保留小岛屿和十段线多边形。后台地图可见时加载内嵌的 `world-detail.json`。如需重建该文件，按底图来源说明使用指定版本的 Natural Earth 数据。执行：
 
 ```sh
 make frontend
@@ -153,15 +153,15 @@ Release 工作流只把公钥嵌入正式二进制。私钥仅暴露给受 Envir
 
 ```sh
 make build \
-  VERSION=0.8.1 \
+  VERSION=0.8.2 \
   UPDATE_PUBLIC_KEY="BASE64_RAW_ED25519_PUBLIC_KEY"
 ```
 
 发布使用语义化版本标签。确认 `main` 的 CI 通过后创建并推送标签：
 
 ```sh
-git tag -a v0.8.1 -m "VisitorTrace v0.8.1"
-git push origin v0.8.1
+git tag -a v0.8.2 -m "VisitorTrace v0.8.2"
+git push origin v0.8.2
 ```
 
 `.github/workflows/release.yml` 会重新执行测试，使用 `CGO_ENABLED=0` 构建 `visitortrace-<版本>-linux-amd64` 和 `visitortrace-<版本>-linux-arm64`，并将版本、Commit、构建时间、数据库 Schema 和公钥嵌入二进制。工作流从实际文件生成 SHA-256、大小和更新清单，再用最终公钥验签。每个 Release 还会包含未经修改的 GPL 文本和由同一标签 Commit 生成的源码归档，所有文件都纳入 `checksums.txt`。验证完成的文件先上传到草稿 Release，全部成功后才公开；任务重跑可以刷新同一草稿，不能覆盖已经发布的版本。含 `-` 的 SemVer 标签会发布为 prerelease，不会替换稳定版 `releases/latest`。
@@ -170,10 +170,10 @@ git push origin v0.8.1
 
 ```sh
 go run ./tools/release-manifest generate \
-  --version 0.8.1 \
+  --version 0.8.2 \
   --published-at 2026-12-20T00:00:00Z \
-  --asset linux-amd64=dist/visitortrace-0.8.1-linux-amd64 \
-  --asset linux-arm64=dist/visitortrace-0.8.1-linux-arm64 \
+  --asset linux-amd64=dist/visitortrace-0.8.2-linux-amd64 \
+  --asset linux-arm64=dist/visitortrace-0.8.2-linux-arm64 \
   --output manifest.unsigned.json
 
 go run ./tools/release-manifest sign \

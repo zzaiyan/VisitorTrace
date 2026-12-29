@@ -68,11 +68,35 @@ const chartColors = { pageviews: "#5146d8", visitors: "#cc7015" };
 // scroll restoration, without a frame of fallback charts or duplicate observers.
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let motion;
+const detailName = "visitortrace-detail";
+let detailRequest;
 if (!window.__vtAnalyticsURL) {
   window.__vtAnalyticsURL = document.currentScript?.src;
   window.VisitorTraceMapControls = mapControlsAPI;
   document.addEventListener("vt:after-swap", mountCharts);
   mountCharts();
+}
+
+// The console progressively upgrades the shared overview map. Only the
+// geometry changes, even if the user pans or switches dates during the fetch.
+function loadDetail(url, chart) {
+  if (!detailRequest) {
+    detailRequest = fetch(url, { credentials: "omit" })
+      .then(response => {
+        if (!response.ok) throw new Error("Map unavailable");
+        return response.json();
+      })
+      .then(data => {
+        if (data.features?.length !== worldMap.features.length) throw new Error("Unexpected map");
+        echarts.registerMap(detailName, data);
+      })
+      .catch(() => { detailRequest = null; });
+  }
+  detailRequest.then(() => {
+    if (chart.isDisposed() || !echarts.getMap(detailName)) return;
+    const { center, zoom } = chart.getOption().geo[0];
+    chart.setOption({ geo: { map: detailName, center, zoom } });
+  });
 }
 
 function mountCharts(event) {
@@ -89,6 +113,7 @@ function mountCharts(event) {
     const labels = payload.labels || {};
     const charts = [];
     let mapChart = null;
+    let detailObserver;
 
     if (trendElement) {
       const trend = echarts.init(trendElement, null, { renderer: "svg" });
@@ -112,7 +137,26 @@ function mountCharts(event) {
         options.geo.center = saved.center;
         options.geo.zoom = saved.zoom;
       }
+      const detail = mapElement.dataset.detailSrc;
+      if (detail && echarts.getMap(detailName)) options.geo.map = detailName;
       map.setOption(options);
+      if (detail && options.geo.map !== detailName) {
+        const observe = () => {
+          if (map.isDisposed()) return;
+          if (!("IntersectionObserver" in window)) return loadDetail(detail, map);
+          detailObserver = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting || !mapElement.offsetWidth || map.isDisposed()) return;
+            detailObserver.disconnect();
+            loadDetail(detail, map);
+          });
+          detailObserver.observe(mapElement);
+        };
+        // On a direct visit the deferred navigation script runs after this
+        // bundle. Let it hide inactive tabs before checking visibility.
+        if (!window.__vtNavInstalled && document.readyState !== "complete") {
+          document.addEventListener("DOMContentLoaded", observe, { once: true });
+        } else observe();
+      }
       installPinchZoom(mapElement, map);
       installMapControls(mapElement, map, labels, () => {
         map.dispatchAction({ type: "hideTip" });
@@ -149,6 +193,7 @@ function mountCharts(event) {
           window.__vtMapState = { path, center: geo.center.slice(), zoom: geo.zoom };
         }
       }
+      detailObserver?.disconnect();
       mapControlHosts.clear();
       charts.forEach((chart) => chart.dispose());
       if (observer) observer.disconnect();
@@ -368,6 +413,7 @@ function trendOptions(daily, labels, rules, previous) {
 function mapOptions(points, labels) {
   const values = points.map((point) => ({
     name: point.name || labels.unknown || "Unknown",
+    area: point.area,
     value: [point.lon < -170 ? point.lon + 360 : point.lon, point.lat, point.pv, point.uv],
   }));
   const maxPV = Math.max(1, ...points.map((point) => point.pv || 0));
@@ -378,9 +424,11 @@ function mapOptions(points, labels) {
     tooltip: {
       trigger: "item",
       confine: true,
+      extraCssText: "max-width:min(260px,85%);white-space:normal;overflow-wrap:anywhere",
       formatter: (params) => {
         const value = params.value || [];
-        return `${escapeHTML(params.name)}<br>${labels.pageviews || "Pageviews"}: ${value[2] || 0}<br>${labels.uniqueVisitors || "Unique Visitors"}: ${value[3] || 0}`;
+        const area = params.data?.area ? `<br><span style="font-size:12px;opacity:.85">${escapeHTML(params.data.area)}</span>` : "";
+        return `<strong>${escapeHTML(params.name)}</strong>${area}<br>${labels.pageviews || "Pageviews"}: ${value[2] || 0}<br>${labels.uniqueVisitors || "Unique Visitors"}: ${value[3] || 0}`;
       },
     },
     geo: {

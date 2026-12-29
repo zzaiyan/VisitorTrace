@@ -87,8 +87,23 @@ func EnglishPlace(country, region, city string) Place {
 	return p
 }
 
-// CityLabel is for rankings and points that already have coordinates. An
-// unresolved name must not turn a subdivision into a purported city.
+// MapLabels always puts the city on the first line. Keep parent names on
+// a separate line and omit repeated levels, including known spelling variants.
+func (p Place) MapLabels(unknown string) (city, area string) {
+	if p.City == "" {
+		return p.CityLabel(unknown), ""
+	}
+	parts := make([]string, 0, 2)
+	if p.Region != "" && !strings.EqualFold(p.Region, p.City) && !strings.EqualFold(NormalizeCityForCountry("", p.Region), p.City) {
+		parts = append(parts, p.Region)
+	}
+	if p.Country != "" && !strings.EqualFold(p.Country, p.City) && !strings.EqualFold(p.Country, p.Region) {
+		parts = append(parts, p.Country)
+	}
+	return p.City, strings.Join(parts, ", ")
+}
+
+// CityLabel keeps rankings and filter chips compact while disambiguating namesakes.
 func (p Place) CityLabel(unknown string) string {
 	if p.City == "" {
 		parent := p.Region

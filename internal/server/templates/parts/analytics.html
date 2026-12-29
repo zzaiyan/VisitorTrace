@@ -33,7 +33,7 @@
 
 {{define "interactive-atlas"}}
 <div class="interactive-map-shell">
-  <div id="geo-chart" class="interactive-chart geo-chart" role="img" aria-label="{{.Site.Name}} {{t "visitor_map"}}"></div>
+  <div id="geo-chart" class="interactive-chart geo-chart" {{if .Admin}}data-detail-src="{{assetPath "/assets/world-detail.json"}}"{{end}} role="img" aria-label="{{.Site.Name}} {{t "visitor_map"}}"></div>
   <div class="map-controls" data-map-controls data-reset-label="{{t "reset_map_view"}}" role="toolbar" aria-label="{{t "map_controls"}}"></div>
 </div>
 {{end}}

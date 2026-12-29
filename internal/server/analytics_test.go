@@ -70,3 +70,37 @@ func TestRelativeRangeMatchesExportAndPagination(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailedMapIsOptionalAndCacheable(t *testing.T) {
+	app, _, site := testServer(t)
+	get := func(path, etag string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Accept-Encoding", "gzip")
+		r.Header.Set("If-None-Match", etag)
+		rec := httptest.NewRecorder()
+		app.Handler().ServeHTTP(rec, r)
+		return rec
+	}
+	url := "/assets/world-detail.json?v=" + pageAssetRevision
+	res := get(url, "")
+	tag := res.Header().Get("ETag")
+	if res.Code != 200 || res.Header().Get("Content-Encoding") != "gzip" || tag == "" || get(url, tag).Code != 304 {
+		t.Fatal("detail caching failed", res.Code, res.Header())
+	}
+	zr, err := gzip.NewReader(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	body, err := io.ReadAll(zr)
+	if err != nil || !bytes.Equal(body, worldDetail) {
+		t.Fatal("invalid detail response", err)
+	}
+	for _, route := range []string{"/public/" + site.ID + "/analytics", "/embed/widget?site_id=" + site.ID} {
+		rec := httptest.NewRecorder()
+		app.Handler().ServeHTTP(rec, httptest.NewRequest("GET", route, nil))
+		if rec.Code != 200 || strings.Contains(rec.Body.String(), "world-detail.json") {
+			t.Fatal("unexpected detail request", route, rec.Code)
+		}
+	}
+}

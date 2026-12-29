@@ -15,12 +15,19 @@
     .visitortrace-marker { cursor: pointer; outline: none; }
     .visitortrace-marker circle { transform-box: fill-box; transform-origin: center; transition: filter 120ms ease, fill-opacity 120ms ease, stroke-width 120ms ease, transform 120ms ease; }
     .visitortrace-marker:hover circle, .visitortrace-marker:focus circle { filter: drop-shadow(0 1px 2px rgba(22, 29, 54, .45)); fill-opacity: 1; stroke-width: 1.4; transform: scale(1.18); }
-    .widget-tooltip { position: fixed; z-index: 4; max-width: min(240px, calc(100vw - 16px)); padding: 8px 10px; color: #fff; background: #11152e; border: 1px solid rgba(255, 255, 255, .14); border-radius: 4px; box-shadow: 0 5px 18px rgba(22, 29, 54, .22); pointer-events: none; }
+    .widget-tooltip { position: fixed; z-index: 4; width: max-content; max-width: min(240px, calc(100vw - 16px)); padding: 8px 10px; color: #fff; background: #11152e; border: 1px solid rgba(255, 255, 255, .14); border-radius: 4px; box-shadow: 0 5px 18px rgba(22, 29, 54, .22); pointer-events: none; }
     .widget-tooltip[hidden] { display: none; }
-    .widget-tooltip strong { display: block; overflow: hidden; font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-    .widget-tooltip p { display: flex; gap: 10px; margin: 3px 0 0; color: #eef0ff; font-size: 11px; line-height: 1.35; white-space: nowrap; }
+    .widget-tooltip strong { display: block; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+    .widget-tooltip .area { font-size: 11px; line-height: 1.25; color: #ccd3f6; overflow-wrap: anywhere; }
+    .widget-tooltip p { display: flex; flex-wrap: wrap; gap: 1px 10px; margin: 3px 0 0; color: #eef0ff; font-size: 11px; line-height: 1.35; white-space: nowrap; }
     .widget-tooltip small { display: block; margin-top: 4px; color: #bbc3e3; font-size: 9px; line-height: 1.3; }
     .widget-tooltip small[hidden] { display: none; }
+    @media (max-height: 115px), (max-width: 220px) {
+      .widget-tooltip { padding: 3px 5px; }
+      .widget-tooltip strong { font-size: 11px; }
+      .widget-tooltip .area, .widget-tooltip p { font-size: 10px; line-height: 1.15; }
+      .widget-tooltip p, .widget-tooltip small { margin-top: 2px; }
+    }
     @media (prefers-reduced-motion: reduce) { .visitortrace-marker circle { transition: none; } }
   </style>
 </head>
@@ -30,6 +37,7 @@
   </a>
   <div id="widget-tooltip" class="widget-tooltip" role="status" aria-live="polite" hidden>
     <strong></strong>
+    <div class="area" hidden></div>
     <p><span data-value="pv"></span><span data-value="uv"></span></p>
     <small></small>
   </div>
@@ -39,6 +47,7 @@
       var root = document.getElementById("widget-link");
       var tooltip = document.getElementById("widget-tooltip");
       var title = tooltip.querySelector("strong");
+      var area = tooltip.querySelector(".area");
       var pv = tooltip.querySelector('[data-value="pv"]');
       var uv = tooltip.querySelector('[data-value="uv"]');
       var attribution = tooltip.querySelector("small");
@@ -100,20 +109,24 @@
         var x = event && typeof event.clientX === "number" ? event.clientX : box.left + box.width / 2;
         var y = event && typeof event.clientY === "number" ? event.clientY : box.top + box.height / 2;
         var margin = 8;
+        var vertical = Math.min(margin, Math.max(0, (window.innerHeight - tooltip.offsetHeight) / 2));
         var left = Math.min(Math.max(margin, x + 12), window.innerWidth - tooltip.offsetWidth - margin);
         var top = y + 12;
-        if (top + tooltip.offsetHeight > window.innerHeight - margin) top = y - tooltip.offsetHeight - 12;
+        if (top + tooltip.offsetHeight > window.innerHeight - vertical) top = y - tooltip.offsetHeight - 12;
         tooltip.style.left = Math.max(margin, left) + "px";
-        tooltip.style.top = Math.max(margin, top) + "px";
+        tooltip.style.top = Math.max(vertical, top) + "px";
       }
 
       function show(marker, event) {
         if (!marker) return;
         active = marker;
         var label = marker.dataset.label || marker.dataset.city;
-        title.textContent = marker.dataset.city ? label : root.dataset.unknown + (label ? " · " + label : "");
-        pv.textContent = root.dataset.pvLabel + ": " + (marker.dataset.pv || "0");
-        uv.textContent = root.dataset.uvLabel + ": " + (marker.dataset.uv || "0");
+        title.textContent = marker.dataset.city || root.dataset.unknown + (label ? " · " + label : "");
+        area.textContent = marker.dataset.area || "";
+        area.hidden = !area.textContent;
+        var compact = window.innerWidth <= 220 || window.innerHeight <= 115;
+        pv.textContent = (compact ? "PV" : root.dataset.pvLabel) + ": " + (marker.dataset.pv || "0");
+        uv.textContent = (compact ? "UV" : root.dataset.uvLabel) + ": " + (marker.dataset.uv || "0");
         attribution.textContent = root.dataset.attribution;
         attribution.hidden = !root.dataset.attribution;
         tooltip.hidden = false;

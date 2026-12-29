@@ -56,3 +56,25 @@ func TestEnglishPlaceLabelsAcrossLanguages(t *testing.T) {
 		}
 	}
 }
+
+func TestMapLabelsKeepCitiesSeparateFromArea(t *testing.T) {
+	for _, tt := range []struct{ cc, region, city, title, area string }{
+		{"CN", "GD", "广州市", "Guangzhou", "Guangdong, China"},
+		{"CN", "JS", "苏州", "Suzhou", "Jiangsu, China"},
+		{"CN", "AH", "宿州", "Suzhou", "Anhui, China"},
+		{"CN", "SH", "Shanghai", "Shanghai", "China"},
+		{"US", "CA", "San Francisco", "San Francisco", "California, United States"},
+		{"US", "NY", "New York", "New York", "United States"},
+		{"SG", "SG", "Singapore", "Singapore", ""},
+		{"BR", "SP", "São Paulo", "Sao Paulo", "Brazil"},
+		{"", "", "Place", "Place", ""},
+	} {
+		point := store.MapPoint{CountryCode: tt.cc, RegionCode: tt.region, City: tt.city, Latitude: 23, Longitude: 113, Pageviews: 21, UniqueVisitors: 7}
+		for _, lang := range []string{"zh-CN", "en", "ja"} {
+			got := analyticsChartPoints([]store.MapPoint{point}, lang)
+			if len(got) != 1 || got[0].Name != tt.title || got[0].Area != tt.area || got[0].Lon != 113 || got[0].Lat != 23 || got[0].PV != 21 || got[0].UV != 7 {
+				t.Errorf("%s: %+v -> %+v", lang, tt, got)
+			}
+		}
+	}
+}

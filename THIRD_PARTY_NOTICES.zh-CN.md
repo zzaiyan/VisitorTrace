@@ -4,7 +4,7 @@
 
 VisitorTrace 世界底图使用社区数据集 `@surbowl/world-geo-json-zh` 2.1.5，采用 The Unlicense。原始数据和许可文本保存在 `tools/basemap/`，见[来源与重建说明](tools/basemap/README.md)。该数据基于 Natural Earth 1:50m v5.1.1，作者说明参照自然资源部标准地图和 DataV/高德调整了中国相关边界及岛屿；台湾包含在中国几何中，并包含钓鱼岛、赤尾屿、南海诸岛和十段线多边形。
 
-`internal/maprender/assets/world.path`、`internal/maprender/assets/world-boundaries.path` 与 `web/assets/world.geo.json` 从同一锁定数据生成，不再二次简化几何；现有显示范围不包含南极洲。上游引用的审图号属于其参考地图，不代表社区数据集或 VisitorTrace 最终绘制地图已获审核。底层 Natural Earth 数据属于公有领域，参见 <https://www.naturalearthdata.com/about/terms-of-use/>。
+`internal/maprender/assets/world.path`、`internal/maprender/assets/world-boundaries.path` 与 `web/assets/world.geo.json` 从同一锁定数据生成。SVG 使用紧凑的相对坐标。后台按需加载的 `internal/server/assets/world-detail.json` 使用 [Natural Earth 1:50m Admin 0 国家数据 v5.1.1](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/) 细化匹配的边界。现有显示范围不包含南极洲。上游引用的审图号属于其参考地图，不代表社区数据集或 VisitorTrace 最终绘制地图已获审核。底层 Natural Earth 数据属于公有领域，参见 <https://www.naturalearthdata.com/about/terms-of-use/>。
 
 [仓库头图](./docs/images/banner.png)与[登录页插图](./internal/server/assets/atlas.webp)由[图像生成脚本](./tools/build-brand.cjs)基于同一底图绘制。访客点和连线仅为示意。
 

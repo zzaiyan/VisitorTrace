@@ -1888,7 +1888,7 @@ func TestAdminAnalyticsIncludesPathsForPrivateSite(t *testing.T) {
 	response := httptest.NewRecorder()
 	app.Handler().ServeHTTP(response, request)
 	body := response.Body.String()
-	if response.Code != http.StatusOK || !strings.Contains(body, "/admin-only-path") || !strings.Contains(body, "Path performance") || !strings.Contains(body, `id="path-chart"`) || !strings.Contains(body, "Counting rule changes") || !strings.Contains(body, `"window_days":5`) || !strings.Contains(body, `data-map-controls`) {
+	if response.Code != http.StatusOK || !strings.Contains(body, "/admin-only-path") || !strings.Contains(body, "Path performance") || !strings.Contains(body, `id="path-chart"`) || !strings.Contains(body, `data-detail-src="/assets/world-detail.json?v=`) || !strings.Contains(body, "Counting rule changes") || !strings.Contains(body, `"window_days":5`) || !strings.Contains(body, `data-map-controls`) {
 		t.Fatalf("Admin Analytics = status %d body %q", response.Code, body)
 	}
 	siteRequest := httptest.NewRequest(http.MethodGet, "/admin/sites/"+site.ID+"?lang=en", nil)
@@ -1897,7 +1897,7 @@ func TestAdminAnalyticsIncludesPathsForPrivateSite(t *testing.T) {
 	siteResponse := httptest.NewRecorder()
 	app.Handler().ServeHTTP(siteResponse, siteRequest)
 	siteBody := siteResponse.Body.String()
-	if siteResponse.Code != http.StatusOK || !strings.Contains(siteBody, `id="visitor-map"`) || !strings.Contains(siteBody, `id="geo-chart"`) || !strings.Contains(siteBody, `id="analytics-data"`) || !strings.Contains(siteBody, `"name":"Shanghai"`) || !strings.Contains(siteBody, `/assets/analytics.js`) || !strings.Contains(siteBody, `data-map-controls`) || !strings.Contains(siteBody, `id="preset-widget-preview"`) {
+	if siteResponse.Code != http.StatusOK || !strings.Contains(siteBody, `id="visitor-map"`) || !strings.Contains(siteBody, `id="geo-chart"`) || !strings.Contains(siteBody, `id="analytics-data"`) || !strings.Contains(siteBody, `"area":"China"`) || !strings.Contains(siteBody, `"name":"Shanghai"`) || !strings.Contains(siteBody, `data-detail-src="/assets/world-detail.json?v=`) || !strings.Contains(siteBody, `/assets/analytics.js`) || !strings.Contains(siteBody, `data-map-controls`) || !strings.Contains(siteBody, `id="preset-widget-preview"`) {
 		t.Fatalf("private Site interactive map = status %d body %q", siteResponse.Code, siteBody)
 	}
 	previewRequest := httptest.NewRequest(http.MethodGet, "/admin/sites/"+site.ID+"/preset-preview?lang=en", nil)
