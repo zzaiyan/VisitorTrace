@@ -18,7 +18,7 @@
 设置版本和架构，然后下载对应二进制及校验文件：
 
 ```sh
-VERSION=0.8.0
+VERSION=0.8.1
 ARCH=amd64
 curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/visitortrace-${VERSION}-linux-${ARCH}"
 curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/checksums.txt"
@@ -105,7 +105,7 @@ sudo -u visitortrace /usr/local/bin/visitortrace update bootstrap \
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.8.0-linux-amd64 \
+  --binary ./visitortrace-0.8.1-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 
@@ -192,7 +192,7 @@ sudo systemctl restart visitortrace
 
 ### 每日备份
 
-VisitorTrace 可以按需创建带校验的本地备份。需要每日执行时，创建 `/etc/systemd/system/visitortrace-backup.service`：
+在「维护与更新」中可以开启[自动备份](./user-guide.zh-CN.md#自动备份)。如需每天在固定时刻执行，可使用以下 systemd 定时器，保持内置计划关闭。先创建 `/etc/systemd/system/visitortrace-backup.service`。
 
 ```ini
 [Unit]

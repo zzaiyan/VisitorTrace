@@ -78,3 +78,52 @@ func TestCollectTreatsSelectedOnlineGeoIPAsAvailable(t *testing.T) {
 		}
 	}
 }
+
+func TestScheduledBackupFreshnessAndTaskSelection(t *testing.T) {
+	ctx := t.Context()
+	cfg := config.Default(t.TempDir())
+	cfg.AutoBackup = config.BackupSchedule{Enabled: true, IntervalHours: 168, Keep: 4}
+	st, err := store.Initialize(ctx, cfg.DatabasePath, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err := os.MkdirAll(cfg.BackupDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	name := filepath.Join(cfg.BackupDir, "scheduled-20261201T000000.000000000Z.vtbackup")
+	for _, file := range []string{name, name + ".sha256"} {
+		if err := os.WriteFile(file, []byte("test"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record := func(key, summary string, ok bool) {
+		if err := st.StartOperation(ctx, key, now.Add(-time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.FinishOperation(ctx, key, now, ok, summary); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("cleanup", "pageviews=0 registrations=0 sessions=0", true)
+	record("geoip_online_amap", "disabled", false)
+	record("backup", "archive=sample", true)
+	record("auto_backup", "permission denied", false)
+	for _, hours := range []int{72, 169} {
+		if err := os.Chtimes(name, now, now.Add(-time.Duration(hours)*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		snap := Collect(ctx, cfg, st, now.Add(-time.Hour), now)
+		if len(snap.Tasks) != 2 || snap.Tasks[0].Operation != "auto_backup" || snap.Tasks[1].Operation != "backup" {
+			t.Fatalf("task selection %v", snap.Tasks)
+		}
+		warnings := map[string]bool{}
+		for _, w := range snap.Warnings {
+			warnings[w] = true
+		}
+		if warnings["backup_stale"] || warnings["cleanup_stale"] || warnings["geoip_online_amap_failed"] || !warnings["auto_backup_failed"] || warnings["auto_overdue"] != (hours == 169) {
+			t.Fatal(warnings)
+		}
+	}
+}

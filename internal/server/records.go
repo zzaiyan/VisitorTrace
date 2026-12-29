@@ -194,7 +194,7 @@ func (s *Server) adminRecordsCSV(w http.ResponseWriter, r *http.Request) {
 		err = writer.Error()
 	}
 	if err != nil {
-		s.logger.Error("stream Pageview Record CSV failed", "error", err)
+		s.logRequestError(r, "stream Pageview Record CSV failed", "", err)
 	}
 }
 
@@ -234,7 +234,7 @@ func (s *Server) adminAggregatesCSV(w http.ResponseWriter, r *http.Request) {
 		err = writer.Error()
 	}
 	if err != nil {
-		s.logger.Error("stream Aggregate CSV failed", "error", err)
+		s.logRequestError(r, "stream Aggregate CSV failed", "", err)
 	}
 }
 

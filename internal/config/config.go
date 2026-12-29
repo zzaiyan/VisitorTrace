@@ -46,7 +46,27 @@ func GeoIPPresetFromProvider(provider string) string {
 // AutoTracking is used when the setting is absent. An explicit empty ID means off.
 const AutoTracking = "auto"
 
+// BackupSchedule applies only to archives produced by the service timer.
+type BackupSchedule struct {
+	Enabled       bool `json:"enabled"`
+	IntervalHours int  `json:"interval_hours"`
+	Keep          int  `json:"keep"`
+}
+
+func defaultSchedule() BackupSchedule { return BackupSchedule{IntervalHours: 24, Keep: 7} }
+
+// Avoid adding a new key to existing configurations until the user changes it.
+func (p BackupSchedule) IsZero() bool { return p == defaultSchedule() }
+
+func (p BackupSchedule) Validate() error {
+	if p.IntervalHours < 1 || p.IntervalHours > 720 || p.Keep < 1 || p.Keep > 365 {
+		return errors.New("auto_backup requires interval_hours between 1 and 720 and keep between 1 and 365")
+	}
+	return nil
+}
+
 type Config struct {
+	AutoBackup           BackupSchedule                 `json:"auto_backup,omitzero"`
 	SelfTrackingSiteID   string                         `json:"self_tracking_site_id"`
 	Version              int                            `json:"version"`
 	DataDir              string                         `json:"data_dir"`
@@ -95,6 +115,7 @@ func DefaultDataDir() string {
 func Default(dataDir string) Config {
 	profile, _ := geoip.UpdateProfileForProvider(string(geoip.ProviderDBIP))
 	return Config{
+		AutoBackup:         defaultSchedule(),
 		SelfTrackingSiteID: AutoTracking,
 		Version:            CurrentVersion,
 		DataDir:            dataDir,
@@ -121,7 +142,7 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("read config: %w", err)
 	}
-	cfg := Config{SelfTrackingSiteID: AutoTracking}
+	cfg := Config{SelfTrackingSiteID: AutoTracking, AutoBackup: defaultSchedule()}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&cfg); err != nil {
@@ -202,6 +223,9 @@ func ensureMode(path string, mode os.FileMode) error {
 }
 
 func (c Config) Validate() error {
+	if err := c.AutoBackup.Validate(); err != nil {
+		return err
+	}
 	if c.Version != CurrentVersion {
 		return fmt.Errorf("unsupported config version %d", c.Version)
 	}

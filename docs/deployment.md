@@ -18,7 +18,7 @@ Only ports 80 and 443 need to be public. Do not expose the VisitorTrace port to 
 Set the release version and architecture, then download the matching executable and checksum file:
 
 ```sh
-VERSION=0.8.0
+VERSION=0.8.1
 ARCH=amd64
 curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/visitortrace-${VERSION}-linux-${ARCH}"
 curl -fLO "https://github.com/zzaiyan/VisitorTrace/releases/download/v${VERSION}/checksums.txt"
@@ -105,7 +105,7 @@ If the new release binary and `checksums.txt` are already on the server, update 
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.8.0-linux-amd64 \
+  --binary ./visitortrace-0.8.1-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 
@@ -192,7 +192,7 @@ The current `install-systemd.sh` and unit example already include the configurat
 
 ### Daily Backups
 
-VisitorTrace creates verified local backups on demand. To schedule one daily, create `/etc/systemd/system/visitortrace-backup.service`:
+To run backups inside VisitorTrace, enable [Automatic backups](./user-guide.md#automatic-backups) under **Maintenance and updates**. For a fixed time of day, you can use a systemd timer instead. Leave the built-in schedule off and create `/etc/systemd/system/visitortrace-backup.service` for the daily timer below.
 
 ```ini
 [Unit]

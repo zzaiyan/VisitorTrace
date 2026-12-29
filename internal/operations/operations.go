@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zzaiyan/VisitorTrace/internal/backup"
 	"github.com/zzaiyan/VisitorTrace/internal/buildinfo"
 	"github.com/zzaiyan/VisitorTrace/internal/config"
 	"github.com/zzaiyan/VisitorTrace/internal/store"
@@ -22,6 +23,7 @@ type FileStatus struct {
 }
 
 type TaskStatus struct {
+	Provider    string
 	Operation   string
 	State       string
 	StartedAt   time.Time
@@ -63,7 +65,9 @@ func Collect(ctx context.Context, cfg config.Config, st *store.Store, startedAt,
 	if result.DiskLow {
 		result.Warnings = append(result.Warnings, "disk_low")
 	}
+	providers := map[string]string{}
 	for _, dataset := range cfg.SelectedGeoIPDatasets() {
+		providers[dataset.Operation] = dataset.Provider
 		result.GeoIPSelected++
 		if dataset.Online {
 			if cfg.OnlineServices[dataset.Provider].Key != "" {
@@ -91,30 +95,63 @@ func Collect(ctx context.Context, cfg config.Config, st *store.Store, startedAt,
 	if result.GeoIP.Stale {
 		result.Warnings = append(result.Warnings, "geoip_stale")
 	}
-	result.Backup = latestBackup(cfg.BackupDir)
-	result.Backup.Stale = result.Backup.Exists && now.Sub(result.Backup.ModifiedAt) > 48*time.Hour
-	if !result.Backup.Exists {
+	archives, listErr := backup.List(cfg.BackupDir)
+	var lastAuto time.Time
+	for _, a := range archives {
+		if a.Automatic && !a.HasChecksum {
+			continue
+		}
+		if !result.Backup.Exists {
+			result.Backup = FileStatus{Exists: true, Name: a.Name, ModifiedAt: a.ModifiedAt, Size: a.Size}
+		}
+		if a.Automatic {
+			lastAuto = a.ModifiedAt
+			break
+		}
+	}
+	switch {
+	case listErr != nil:
+		result.Warnings = append(result.Warnings, "backup_failed")
+	case !result.Backup.Exists:
 		result.Warnings = append(result.Warnings, "backup_missing")
-	} else if result.Backup.Stale {
+	case cfg.AutoBackup.Enabled:
+		// Manual copies cannot hide a missed schedule. Allow one retry window.
+		if (lastAuto.IsZero() && result.Uptime > 15*time.Minute) || (!lastAuto.IsZero() && now.Sub(lastAuto) > time.Duration(cfg.AutoBackup.IntervalHours)*time.Hour+15*time.Minute) {
+			result.Warnings = append(result.Warnings, "auto_overdue")
+		}
+	case now.Sub(result.Backup.ModifiedAt) > 48*time.Hour:
+		result.Backup.Stale = true
 		result.Warnings = append(result.Warnings, "backup_stale")
 	}
 	statuses, err := st.OperationStatuses(ctx)
 	if err == nil {
 		for _, item := range statuses {
+			if strings.HasPrefix(item.Operation, "geoip_") && providers[item.Operation] == "" {
+				continue
+			}
 			state := "running"
 			if item.Succeeded != nil {
-				if *item.Succeeded {
-					state = "success"
-				} else {
+				state = "success"
+				if !*item.Succeeded {
 					state = "failed"
-					result.Warnings = append(result.Warnings, item.Operation+"_failed")
+					if item.Operation != "auto_backup" || cfg.AutoBackup.Enabled {
+						result.Warnings = append(result.Warnings, item.Operation+"_failed")
+					}
+				} else if item.Operation == "cleanup" && item.Summary == "pageviews=0 registrations=0 sessions=0" {
+					// Retain the heartbeat in SQLite without filling the activity table.
+					continue
 				}
 			}
-			result.Tasks = append(result.Tasks, TaskStatus{
-				Operation: item.Operation, State: state, StartedAt: item.StartedAt,
-				CompletedAt: item.CompletedAt, Summary: item.Summary,
-			})
+			result.Tasks = append(result.Tasks, TaskStatus{Operation: item.Operation, Provider: providers[item.Operation], State: state, StartedAt: item.StartedAt, CompletedAt: item.CompletedAt, Summary: item.Summary})
 		}
+		// failed, running, success, then newest first within each group.
+		sort.SliceStable(result.Tasks, func(i, j int) bool {
+			a, b := result.Tasks[i], result.Tasks[j]
+			if a.State != b.State {
+				return a.State < b.State
+			}
+			return a.StartedAt.After(b.StartedAt)
+		})
 	}
 	if now.Sub(startedAt.UTC()) > 5*time.Minute && cleanupIsStale(statuses, now) {
 		result.Warnings = append(result.Warnings, "cleanup_stale")
@@ -138,28 +175,6 @@ func fileStatus(path string) FileStatus {
 		return FileStatus{Name: filepath.Base(path)}
 	}
 	return FileStatus{Exists: true, Name: info.Name(), Size: info.Size(), ModifiedAt: info.ModTime().UTC()}
-}
-
-func latestBackup(directory string) FileStatus {
-	entries, err := os.ReadDir(directory)
-	if err != nil {
-		return FileStatus{}
-	}
-	var candidates []FileStatus
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".vtbackup") {
-			continue
-		}
-		info, err := entry.Info()
-		if err == nil {
-			candidates = append(candidates, FileStatus{Exists: true, Name: entry.Name(), Size: info.Size(), ModifiedAt: info.ModTime().UTC()})
-		}
-	}
-	sort.Slice(candidates, func(i, j int) bool { return candidates[i].ModifiedAt.After(candidates[j].ModifiedAt) })
-	if len(candidates) == 0 {
-		return FileStatus{}
-	}
-	return candidates[0]
 }
 
 func cleanupIsStale(statuses []store.OperationStatus, now time.Time) bool {

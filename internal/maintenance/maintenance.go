@@ -33,7 +33,7 @@ func (r *Runner) Start(ctx context.Context) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r.runLogged(ctx)
+		_, _ = r.RunLogged(ctx)
 		ticker := time.NewTicker(r.Interval)
 		defer ticker.Stop()
 		for {
@@ -41,7 +41,7 @@ func (r *Runner) Start(ctx context.Context) <-chan struct{} {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				r.runLogged(ctx)
+				_, _ = r.RunLogged(ctx)
 			}
 		}
 	}()
@@ -77,17 +77,22 @@ func (r *Runner) RunOnce(ctx context.Context) (store.CleanupResult, error) {
 	if runErr != nil {
 		summary += " error=" + runErr.Error()
 	}
-	if err := r.Store.FinishOperation(ctx, "cleanup", r.Now().UTC(), runErr == nil, summary); err != nil && runErr == nil {
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := r.Store.FinishOperation(finish, "cleanup", r.Now().UTC(), runErr == nil, summary); err != nil && runErr == nil {
 		runErr = err
 	}
 	return total, runErr
 }
 
-func (r *Runner) runLogged(ctx context.Context) {
+func (r *Runner) RunLogged(ctx context.Context) (store.CleanupResult, error) {
 	result, err := r.RunOnce(ctx)
-	if err != nil {
-		r.Logger.Error("maintenance cleanup failed", "error", err)
-		return
+	if ctx.Err() == nil {
+		if err != nil {
+			r.Logger.Error("maintenance cleanup failed", "error", err)
+		} else if result != (store.CleanupResult{}) {
+			r.Logger.Info("maintenance cleanup complete", "pageviews", result.PageviewRecords, "registrations", result.VisitorRegistrations, "sessions", result.AdministratorSessions)
+		}
 	}
-	r.Logger.Info("maintenance cleanup complete", "pageviews", result.PageviewRecords, "registrations", result.VisitorRegistrations, "sessions", result.AdministratorSessions)
+	return result, err
 }
