@@ -55,7 +55,7 @@ func (s *Server) widgetFrame(w http.ResponseWriter, r *http.Request) {
 	options, err := parseSiteMapOptions(configuredSite, query)
 	if err != nil {
 		if errors.Is(err, errMapPreset) {
-			s.logger.Error("load Interactive Widget Map Preset failed", "site_id", siteID, "error", err)
+			s.logRequestError(r, "load Interactive Widget Map Preset failed", siteID, err)
 			http.Error(w, errMapPreset.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -68,14 +68,14 @@ func (s *Server) widgetFrame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.logger.Error("render Interactive Widget failed", "site_id", siteID, "error", err)
+		s.logRequestError(r, "render Interactive Widget failed", siteID, err)
 		http.Error(w, "could not render Interactive Widget", http.StatusInternalServerError)
 		return
 	}
 
 	body, err := s.renderWidgetFrame(configuredSite, options.Width, options.Height, cached.body, language, widgetCacheTTL)
 	if err != nil {
-		s.logger.Error("render Interactive Widget page failed", "site_id", siteID, "error", err)
+		s.logRequestError(r, "render Interactive Widget page failed", siteID, err)
 		http.Error(w, "could not render Interactive Widget", http.StatusInternalServerError)
 		return
 	}

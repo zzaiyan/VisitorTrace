@@ -50,6 +50,7 @@ type pageviewPayload struct {
 }
 
 type Server struct {
+	failures          requestFailures
 	Config            config.Config
 	ConfigPath        string
 	Store             *store.Store
@@ -77,6 +78,8 @@ type Server struct {
 	restartOnce       sync.Once
 	restart           chan struct{}
 	configMu          sync.Mutex
+	backupWake        chan struct{}
+	backupNext        atomic.Pointer[time.Time]
 	runtimeConfig     atomic.Pointer[config.Config]
 	defaultTrackingID string
 }
@@ -88,6 +91,7 @@ func New(cfg config.Config, st *store.Store, loggers ...*slog.Logger) *Server {
 		logger = loggers[0]
 	}
 	server := &Server{
+		backupWake:       make(chan struct{}, 1),
 		Config:           cfg,
 		Store:            st,
 		Started:          time.Now().UTC(),
@@ -223,6 +227,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /admin/settings", s.adminSettings)
 	mux.HandleFunc("GET /admin/settings/{section}", s.adminSettings)
 	mux.HandleFunc("POST /admin/settings/service", s.adminUpdateServiceConfiguration)
+	mux.HandleFunc("POST /admin/settings/auto-backup", s.adminSaveAutoBackup)
 	mux.HandleFunc("POST /admin/settings/geoip/configuration", s.adminUpdateGeoIPConfiguration)
 	mux.HandleFunc("POST /admin/settings/restart", s.adminRestartService)
 	mux.HandleFunc("POST /admin/settings/geoip/update", s.adminRunGeoIPUpdateFromSettings)
@@ -497,7 +502,7 @@ func (s *Server) collectPageview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.logger.Error("record Pageview failed", "site_id", siteID, "error", err)
+		s.logRequestError(r, "record Pageview failed", siteID, err)
 		http.Error(w, "could not record Pageview", http.StatusInternalServerError)
 		return
 	}
@@ -558,7 +563,7 @@ func (s *Server) widgetImage(w http.ResponseWriter, r *http.Request) {
 	options, err := parseSiteMapOptions(configuredSite, mapQuery)
 	if err != nil {
 		if errors.Is(err, errMapPreset) {
-			s.logger.Error("load Image Widget Map Preset failed", "site_id", siteID, "error", err)
+			s.logRequestError(r, "load Image Widget Map Preset failed", siteID, err)
 			http.Error(w, errMapPreset.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -574,7 +579,7 @@ func (s *Server) widgetImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.logger.Error("render Image Widget failed", "site_id", siteID, "error", err)
+		s.logRequestError(r, "render Image Widget failed", siteID, err)
 		http.Error(w, "could not render Image Widget", http.StatusInternalServerError)
 		return
 	}
@@ -623,7 +628,7 @@ func (s *Server) recordImagePageview(r *http.Request, configuredSite store.Site,
 		return
 	}
 	if err := s.recordResolvedPageview(r.Context(), configuredSite, address, digest, hostname, path, classification, store.CollectionMethodImage); err != nil && !errors.Is(err, store.ErrCollectionDisabled) {
-		s.logger.Error("record Image Widget Pageview failed", "site_id", configuredSite.ID, "error", err)
+		s.logRequestError(r, "record Image Widget Pageview failed", configuredSite.ID, err)
 	}
 }
 
@@ -685,7 +690,7 @@ func (s *Server) mapSVG(w http.ResponseWriter, r *http.Request) {
 	options, err := parseSiteMapOptions(configuredSite, r.URL.Query())
 	if err != nil {
 		if errors.Is(err, errMapPreset) {
-			s.logger.Error("load Public Map Preset failed", "site_id", siteID, "error", err)
+			s.logRequestError(r, "load Public Map Preset failed", siteID, err)
 			http.Error(w, errMapPreset.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -698,7 +703,7 @@ func (s *Server) mapSVG(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.logger.Error("render Public Map failed", "site_id", siteID, "error", err)
+		s.logRequestError(r, "render Public Map failed", siteID, err)
 		http.Error(w, "could not render Public Map", http.StatusInternalServerError)
 		return
 	}

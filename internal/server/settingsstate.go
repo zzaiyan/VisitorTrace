@@ -76,8 +76,16 @@ func (s *Server) applyHotSettings(saved config.Config) {
 			changed = true
 		}
 	}
-	if changed {
+	scheduleChanged := effective.AutoBackup != saved.AutoBackup
+	if changed || scheduleChanged {
+		effective.AutoBackup = saved.AutoBackup
 		s.runtimeConfig.Store(&effective)
+	}
+	if scheduleChanged {
+		select {
+		case s.backupWake <- struct{}{}:
+		default:
+		}
 	}
 }
 

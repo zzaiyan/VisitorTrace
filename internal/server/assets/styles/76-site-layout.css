@@ -192,6 +192,9 @@
   border: 1px solid var(--line);
   font-size: 14px;
 }
+.self-summary:has(+ .ops-details) {
+  margin-block: 20px;
+}
 .self-summary > div:first-child {
   margin-right: auto;
   min-width: 0;

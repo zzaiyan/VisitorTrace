@@ -36,15 +36,15 @@ make build
 
 ## 安装发布版
 
-正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.8.0` 的 AMD64 版本：
+正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.8.1` 的 AMD64 版本：
 
 ```sh
-grep ' visitortrace-0.8.0-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.8.0-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.8.1-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.8.1-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-实际安装时将 `0.8.0` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
+实际安装时将 `0.8.1` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
 
 ## 初始化
 
@@ -154,7 +154,9 @@ Admin Console 可管理 Site 设置、Pageview 接收和公开状态、Map Prese
 
 累计 UV 按站点、域名和合并周期计算。同一人在两个周期各访问一次，累计 UV 为 2。周期内只有首次访问所在日期增加 UV，因此某一天有 PV 也可能没有新增 UV。日期栏下方显示结束日生效的合并周期。管理员可以查看规则变更记录及国家、城市、可在地图显示的坐标各自覆盖了多少次访问。覆盖率衡量字段完整度，不能用来判断定位准确率。
 
-展开“运行状态”可查看应用版本与运行时长、SQLite 版本/Schema/占用、可用磁盘空间、已有文件或凭据/已选择的 GeoIP 数据源数量和最近本地备份。任务表记录最近一次备份、维护清理和 GeoIP 更新的结果；低磁盘、超过 48 小时没有新备份、超过 35 天的 GeoIP、清理停滞或任务失败会显示告警。页面可直接触发立即备份、立即清理和 GeoIP 检查。
+展开「运行状态」可以查看版本、运行时长、数据库、剩余磁盘、GeoIP 和最近备份。后台保留每项任务的最近一次状态，失败项优先，可勾选「仅显示异常」。没有清理到任何数据的例行任务只更新健康检查时间。停用的 GeoIP 数据源不再产生旧告警。
+
+服务日志保留实际清理数量、备份、恢复计划、站点重置和删除、更新与失败事件。连续出现的同一站点、同一操作和原因的请求错误在一分钟内合并，再次记录时附带省略次数。数据库校验和保留在备份清单中。
 
 “管理员设置”按访问设置、GeoIP、维护与更新、账户安全分区。访问设置只管理公开 Base URL；路径不变时主机名和协议修改立即生效，路径修改在重启后生效。GeoIP 分区管理定位方案、主库和备用库、更新策略，以及已选数据集的状态卡片。各卡片可展开编辑凭证、离线库官方源或自定义镜像及校验地址。凭证不会回显，留空表示保留已保存值。保存时按需弹出管理员密码验证；登录或上次验证后 5 分钟内无需重复输入。配置原子保存，但不会自动重启。需重启的修改会在所有管理员页面右下角持续提示；可在“维护与更新”页底部主动重启，重启生效后提示消失。未保存 GeoIP 修改或等待重启的 GeoIP 配置会暂停数据集维护操作；生效后可分别检查或强制更新离线库、测试在线服务。维护与更新分区集中提供备份创建、恢复和应用更新。账户密码修改无需重启。
 
@@ -425,7 +427,15 @@ GeoIP 不可用时，服务仍可启动并显示已有聚合与底图，但 `/he
 
 恢复命令会先在 `backup_dir/pre-restore` 中创建当前数据库的安全快照，然后验证归档外校验和、归档内文件校验和与数据库完整性。恢复的数据库会迁移到当前版本并撤销所有管理员 Session。归档包含初始化时的配置副本，但常规恢复不会覆盖当前配置文件。
 
-如需定时备份，可由系统计划任务每天调用 `visitortrace backup`；服务本身不依赖特定面板或定时任务实现。
+### 自动备份
+
+进入「管理员设置 → 维护与更新 → 自动备份」。计划默认关闭。设置间隔（1 至 720 小时）和保留份数（1 至 365 份）后保存，即时生效。默认值为每 24 小时一次，保留 7 份。页面以 UTC 显示上次备份时间和下次计划时间，并列出自动备份的数量与总大小。
+
+首次启用后立即创建第一份。以后按最近一份自动备份计时，重启不会重新开始计时。服务停机期间错过多个周期，恢复运行后只补一份。失败后 15 分钟再检查。启用计划后，超期告警按设定间隔加 15 分钟判断。未启用时，沿用 48 小时告警。
+
+自动归档与手动归档都可在「恢复备份」中选择。自动归档使用 `scheduled-` 前缀，只有新归档通过校验后才按保留份数清理旧自动归档和对应的校验文件。手动备份、命令行备份以及升级和恢复前的快照独立保留。关闭计划不会删除已有文件。
+
+计划保存在配置文件的 `auto_backup` 字段中。例如 `{"enabled":true,"interval_hours":24,"keep":7}`。使用旧版本回退时请使用兼容配置。若已有 systemd 定时器或面板任务，选择一种方式执行即可。归档包含数据库和配置，请限制访问，并定期另存到其他设备。
 
 ## 自动维护与保留期
 
@@ -494,7 +504,7 @@ visitortrace update apply --config "$HOME/.config/visitortrace/config.json"
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.8.0-linux-amd64 \
+  --binary ./visitortrace-0.8.1-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

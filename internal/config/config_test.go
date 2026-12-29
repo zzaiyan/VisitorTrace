@@ -490,3 +490,32 @@ func TestTrackingDefaultAndExplicitOptOut(t *testing.T) {
 		}
 	}
 }
+
+func TestOptionalBackupSettings(t *testing.T) {
+	d := t.TempDir()
+	path := filepath.Join(d, "config.json")
+	c := Default(d)
+	if err := Save(path, c); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || strings.Contains(string(data), "auto_backup") {
+		t.Fatal("legacy config must remain compatible", err)
+	}
+	loaded, err := Load(path)
+	if err != nil || loaded.AutoBackup != defaultSchedule() {
+		t.Fatal("missing default schedule", err)
+	}
+	c.AutoBackup = BackupSchedule{Enabled: true, IntervalHours: 168, Keep: 12}
+	if err := Save(path, c); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err = Load(path)
+	if err != nil || loaded.AutoBackup != c.AutoBackup {
+		t.Fatal("schedule not retained", err)
+	}
+	c.AutoBackup.Keep = 0
+	if err := Save(path, c); err == nil {
+		t.Fatal("accepted zero retention")
+	}
+}

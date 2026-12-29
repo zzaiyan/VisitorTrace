@@ -36,15 +36,15 @@ make build
 
 ## Install a Release
 
-GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.8.0` on AMD64:
+GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.8.1` on AMD64:
 
 ```sh
-grep ' visitortrace-0.8.0-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.8.0-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.8.1-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.8.1-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-Replace `0.8.0` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
+Replace `0.8.1` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
 
 ## Initialize
 
@@ -154,7 +154,9 @@ Use Custom next to the date presets for inclusive ranges of up to 100 years. The
 
 Cumulative UV counts visitors separately per site, host and deduplication window. A returning visitor in two windows contributes two UV. Only the first visit within a window increments UV, so a day with views can have zero additional UV. The summary uses the window setting effective at the end of the range. Administrators can also see rule changes and the shares of views with country, city and mapped coordinates. Coverage measures completeness. Accuracy requires independent reference data.
 
-Expand Operations to see application version and uptime, SQLite version/schema/size, available disk space, the number of GeoIP sources with files or credentials and the number selected, and the latest local backup. A task table retains the latest backup, maintenance cleanup, and GeoIP update outcomes. Low disk, a backup older than 48 hours, GeoIP data older than 35 days, stalled cleanup, or failed operations produce warnings. The page can trigger an immediate backup, cleanup, or GeoIP check.
+Expand **Operations** to check the version, uptime, database, free disk space, GeoIP and latest backup. The console shows the latest result per task, with failures first. Select **Issues only** to isolate failures. Idle cleanups still update the health check. Old results from deselected GeoIP providers no longer trigger warnings.
+
+Service logs retain actual cleanup counts, backups, scheduled restores, site resets and deletions, updates and failures. Consecutive identical request errors for the same operation and site are coalesced for one minute. If the error persists, the next entry includes the suppressed count. Backup checksums remain in the archive manifest.
 
 Administrator Settings is divided into access settings, GeoIP, maintenance and updates, and account security. Access settings contain the Public Base URL: host and scheme changes take effect immediately if the path stays the same; path changes take effect after a restart. GeoIP holds the preset, providers, update policy, and selected dataset cards. Each card can edit credentials and, for local data, official or custom download sources and checksums. Saved secrets are never rendered back to the browser; blank fields retain saved values. Saving prompts for the Administrator password when the five-minute verification window has expired. Changes are saved atomically without automatically restarting. Changes requiring a restart keep a notice at the bottom right of every Admin page until the service is restarted from the bottom of Maintenance and updates. Unsaved GeoIP edits and GeoIP changes awaiting restart pause dataset maintenance; after restart each local dataset can be checked or force-downloaded and each online service can be tested separately. Maintenance and updates also contains backup creation, restore, and application updates. Changing the Administrator password does not require a restart.
 
@@ -425,7 +427,15 @@ Stop VisitorTrace through systemd before restoring:
 
 The restore command first creates a safety snapshot in `backup_dir/pre-restore`, then verifies the archive checksum, entry checksums, and SQLite integrity. It migrates the restored database to the current version and revokes all Administrator sessions. The archive includes the configuration captured at backup time, but a normal restore does not overwrite the active configuration file.
 
-For scheduled backups, configure the operating system to run `visitortrace backup` daily. The service does not depend on a specific control panel or scheduler.
+### Automatic backups
+
+In **Administrator Settings → Maintenance and updates → Automatic backups**, enable the schedule, set an interval of 1 to 720 hours and keep 1 to 365 copies. Saving applies immediately. Scheduling is off by default, with suggested values of 24 hours and 7 copies. The panel shows the last backup and next run in UTC, the number of scheduled archives and their total size.
+
+The first backup starts on activation. The latest automatic copy anchors the interval across restarts. If several runs were missed, the service creates one catch-up copy. It checks again after 15 minutes on failure. The overdue warning uses the scheduled interval plus 15 minutes when enabled and 48 hours otherwise.
+
+Both manual and automatic archives appear under **Restore backup**. Only a successfully verified automatic archive triggers rotation of older `scheduled-` archives and their checksum files. Manual and CLI backups, pre-update snapshots and pre-restore snapshots rotate separately. Disabling the schedule keeps existing files.
+
+The configuration field `auto_backup` accepts an object such as `{"enabled":true,"interval_hours":24,"keep":7}`. Use a compatible configuration when rolling back to an older version. If you already use a systemd timer or another scheduler, choose one method to avoid redundant backups. Restrict access to archives because they include the database and configuration. Keep a separate copy off the host.
 
 ## Automatic Maintenance and Retention
 
@@ -494,7 +504,7 @@ When a release binary has already been downloaded manually, use the repository s
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.8.0-linux-amd64 \
+  --binary ./visitortrace-0.8.1-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

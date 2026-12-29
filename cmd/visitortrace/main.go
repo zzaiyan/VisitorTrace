@@ -226,6 +226,7 @@ func runServe(args []string) int {
 	stopCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	maintenanceDone := maintenance.New(st, logger).Start(stopCtx)
+	backupDone := app.StartAutoBackups(stopCtx)
 	var geoRunners []*geoipupdate.Runner
 	for _, dataset := range selectedDatasets {
 		if dataset.Online {
@@ -269,6 +270,7 @@ func runServe(args []string) int {
 		defer shutdownCancel()
 		shutdownErr := httpServer.Shutdown(shutdownCtx)
 		<-maintenanceDone
+		<-backupDone
 		<-geoIPDone
 		<-updateReadyDone
 		return shutdownErr

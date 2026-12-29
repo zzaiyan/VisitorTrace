@@ -847,3 +847,138 @@
     transform: rotate(360deg);
   }
 }
+
+.auto-heading,
+.auto-switch,
+.task-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.auto-switch,
+.task-heading label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auto-fields,
+.auto-history {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 18px;
+  align-items: end;
+  margin: 20px 0;
+}
+.auto-fields .button {
+  min-height: 42px;
+}
+.auto-history {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: var(--paper);
+  margin-bottom: 12px;
+  align-items: start;
+}
+.auto-history dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.auto-history dd {
+  margin: 5px 0 0;
+  font-weight: 600;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.task-heading {
+  margin: 22px 0 12px;
+  flex-wrap: wrap;
+}
+.task-heading input {
+  accent-color: var(--accent);
+}
+.task-heading h3 {
+  margin: 0;
+}
+.operation-table .status.failed {
+  color: var(--danger);
+  background: #ffedf0;
+}
+.operation-table .task-clear,
+.task-heading:has(input:checked) + .operation-table tr:is(.task-empty,[data-state]:not([data-state="failed"])) {
+  display: none;
+}
+.task-heading:has(input:checked) + .operation-table:not(:has([data-state="failed"])) .task-clear {
+  display: table-row;
+}
+@media (max-width: 810px) {
+  .auto-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .auto-fields {
+    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .auto-fields .button {
+    grid-column: 1/-1;
+  }
+  .auto-history {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .auto-history > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  .auto-history dd {
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .operation-table :is(table, tbody) {
+    display: block;
+    min-width: 0;
+  }
+  .operation-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .operation-table tr[data-state] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 13px;
+    gap: 5px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .operation-table tr[data-state] td {
+    border: none;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .operation-table tr[data-state] td:first-child {
+    font-weight: 600;
+  }
+  .operation-table tr[data-state] td:nth-child(n + 3) {
+    grid-column: 1/-1;
+  }
+  .operation-table tr[data-state] td:nth-child(3) {
+    order: 1;
+    color: var(--muted);
+    font-size: 11px;
+  }
+}

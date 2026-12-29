@@ -35,11 +35,13 @@ func (s *Server) adminRunBackup(w http.ResponseWriter, r *http.Request) {
 		s.redirectWithError(w, r, "/admin/settings/maintenance#backup", translate(adminLanguage(r), "err_config_path"))
 		return
 	}
-	_, err := backupservice.CreateTracked(r.Context(), s.Store, s.ConfigPath, s.Config.BackupDir, 3, time.Now())
+	result, err := backupservice.CreateTracked(r.Context(), s.Store, s.ConfigPath, s.Config.BackupDir, 3, time.Now())
 	if err != nil {
+		s.logger.Error("manual backup failed", "error", err)
 		s.redirectWithError(w, r, target, translate(adminLanguage(r), "err_backup_failed")+err.Error())
 		return
 	}
+	s.logger.Info("manual backup created", "archive", filepath.Base(result.Path))
 	s.redirect(w, r, target+"?saved=backup", http.StatusSeeOther)
 }
 
@@ -104,6 +106,7 @@ func (s *Server) adminRunRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scheduled = true
+	s.logger.Warn("database restore scheduled", "archive", archiveName)
 	s.renderPage(w, r, "restore-restarting", restoreRestartData{
 		pageLayout:  s.adminLayout(r, session, translate(adminLanguage(r), "restore_backup"), "settings"),
 		ArchiveName: archiveName, Manifest: manifest,
@@ -119,7 +122,7 @@ func (s *Server) adminRunCleanup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	runner := maintenance.New(s.Store, s.logger)
-	if _, err := runner.RunOnce(r.Context()); err != nil {
+	if _, err := runner.RunLogged(r.Context()); err != nil {
 		s.redirectWithError(w, r, "/admin", translate(adminLanguage(r), "err_cleanup_failed")+err.Error())
 		return
 	}
@@ -225,11 +228,13 @@ func (s *Server) runGeoIPUpdate(w http.ResponseWriter, r *http.Request, fromSett
 	force := fromSettings && r.FormValue("force") == "1"
 	result, err := runner.RunOnce(r.Context(), force)
 	if err != nil {
+		s.logRequestError(r, "manual GeoIP update failed", "", err)
 		s.redirectWithError(w, r, target, translate(adminLanguage(r), "err_geoip_update_failed")+err.Error())
 		return
 	}
 	value := "geoip-current"
 	if result.Updated {
+		s.logger.Info("GeoIP database updated", "provider", dataset.Provider, "bytes", result.CompressedSize)
 		value = "geoip"
 	}
 	if fromSettings {

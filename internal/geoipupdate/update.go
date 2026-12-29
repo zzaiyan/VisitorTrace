@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -129,10 +130,10 @@ func (r *Runner) RunOnce(ctx context.Context, force bool) (Result, error) {
 	result, runErr := r.downloadAndInstall(ctx, now)
 	summary := "not updated"
 	if result.Updated {
-		summary = fmt.Sprintf("source=%s sha256=%s bytes=%d", result.Source, result.SHA256, result.CompressedSize)
+		summary = fmt.Sprintf("provider=%s bytes=%d", r.Config.GeoIPProvider, result.CompressedSize)
 	}
 	if runErr != nil {
-		summary = "error=" + runErr.Error()
+		summary = "error=" + r.redactError(runErr)
 	}
 	// A browser navigation can cancel the request after the operation starts.
 	// Record its final state with an independent bounded context so the status
@@ -495,6 +496,11 @@ func (r *Runner) redactError(err error) string {
 	if err == nil {
 		return ""
 	}
+	// net/http includes the full URL in network errors, including custom query tokens.
+	var requestError *url.Error
+	if errors.As(err, &requestError) {
+		err = requestError.Err
+	}
 	value := err.Error()
 	for _, secret := range []string{r.Config.MaxMindLicenseKey, r.Config.IP2LocationToken} {
 		if secret != "" {
@@ -537,11 +543,11 @@ func (r *Runner) runLogged(ctx context.Context, force bool) {
 	result, err := r.RunOnce(ctx, force)
 	if err != nil {
 		if ctx.Err() == nil {
-			r.Logger.Error("GeoIP update failed", "provider", r.Config.GeoIPProvider, "error", err)
+			r.Logger.Error("GeoIP update failed", "provider", r.Config.GeoIPProvider, "error", r.redactError(err))
 		}
 		return
 	}
 	if result.Updated {
-		r.Logger.Info("GeoIP database updated", "provider", r.Config.GeoIPProvider, "source", result.Source, "sha256", result.SHA256, "bytes", result.CompressedSize)
+		r.Logger.Info("GeoIP database updated", "provider", r.Config.GeoIPProvider, "bytes", result.CompressedSize)
 	}
 }

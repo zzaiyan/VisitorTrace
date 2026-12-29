@@ -181,3 +181,58 @@ func TestCreatePrunesOldBackups(t *testing.T) {
 		t.Fatalf("retained archives = %d, want 3", len(archives))
 	}
 }
+
+func TestAutomaticRetentionIsIndependent(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	cfg := config.Default(dir)
+	path := filepath.Join(dir, "config.json")
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Initialize(ctx, cfg.DatabasePath, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Now()
+	manual, err := CreateTracked(ctx, st, path, cfg.BackupDir, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := CreateAutomatic(ctx, st, path, cfg.BackupDir, 2, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CreateAutomatic(ctx, st, path+".missing", cfg.BackupDir, 1, now.Add(time.Minute)); err == nil {
+		t.Fatal("missing configuration should abort")
+	}
+	if _, err := ValidateArchive(ctx, first.Path); err != nil {
+		t.Fatal("failed attempt pruned last good copy", err)
+	}
+	second, err := CreateAutomatic(ctx, st, path, cfg.BackupDir, 1, now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{first.Path, first.Path + ".sha256"} {
+		if _, err := os.Stat(name); !os.IsNotExist(err) {
+			t.Fatal("retention did not clean up archive pair", name)
+		}
+	}
+	if _, err := ValidateArchive(ctx, manual.Path); err != nil {
+		t.Fatal("manual backup affected", err)
+	}
+	if _, err := CreateTracked(ctx, st, path, cfg.BackupDir, 1, now.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ValidateArchive(ctx, second.Path); err != nil {
+		t.Fatal("scheduled backup affected", err)
+	}
+	resolved, err := Resolve(cfg.BackupDir, filepath.Base(second.Path))
+	if err != nil || resolved != second.Path {
+		t.Fatal("automatic backup cannot be selected for restore", err)
+	}
+	if _, err := Restore(ctx, resolved, filepath.Join(t.TempDir(), "restore.db")); err != nil {
+		t.Fatal("restore failed", err)
+	}
+}

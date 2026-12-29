@@ -16,6 +16,7 @@ import (
 	"time"
 
 	backupservice "github.com/zzaiyan/VisitorTrace/internal/backup"
+	"github.com/zzaiyan/VisitorTrace/internal/config"
 	"github.com/zzaiyan/VisitorTrace/internal/geoip"
 	"github.com/zzaiyan/VisitorTrace/internal/maprender"
 	"github.com/zzaiyan/VisitorTrace/internal/operations"
@@ -137,6 +138,11 @@ type newSiteData struct {
 }
 
 type adminSettingsData struct {
+	AutoBackup          config.BackupSchedule
+	AutoLatest          *time.Time
+	AutoNext            *time.Time
+	AutoCount           int
+	AutoSize            int64
 	SelfTrackingSiteID  string
 	TrackingSites       []store.Site
 	TrackingUnavailable bool
@@ -213,6 +219,7 @@ func (s *Server) pageTemplate(page string) (*template.Template, error) {
 
 func (s *Server) pageFuncs(r *http.Request, lang string) template.FuncMap {
 	return template.FuncMap{
+		"opsTime":     func(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") },
 		"t":           func(key string) string { return translate(lang, key) },
 		"language":    func() string { return lang },
 		"languageIs":  func(want string) bool { return lang == want },
@@ -239,6 +246,7 @@ func (s *Server) pageFuncs(r *http.Request, lang string) template.FuncMap {
 		"operationWarning": func(value string) string { return operationWarning(value, lang) },
 		"operationLabel":   func(value string) string { return operationLabel(value, lang) },
 		"operationState":   func(value string) string { return operationState(value, lang) },
+		"taskSummary":      func(task operations.TaskStatus) string { return taskSummary(task, lang) },
 		"geoAttributions":  s.geoIPAttributions,
 		"presetJSON": func(options maprender.Options) string {
 			value, err := maprender.PresetJSON(options)
@@ -334,7 +342,8 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 			result.MaxPV = max(result.MaxPV, result.Days[i].Pageviews)
 		}
 	}
-	result.Operations = operations.Collect(r.Context(), s.Config, s.Store, s.Started, time.Now())
+	result.Operations = operations.Collect(r.Context(), s.effectiveSettings(), s.Store, s.Started, time.Now())
+	result.Operations.Warnings = uniqueWarnings(result.Operations.Warnings, result.Lang)
 	result.Flash = adminFlash(r)
 	s.renderPage(w, r, "dashboard", result)
 }
@@ -414,12 +423,7 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 	maxMindProfile, _ := geoip.UpdateProfileForProvider(string(geoip.ProviderMaxMind))
 	ip2LocationProfile, _ := geoip.UpdateProfileForProvider(string(geoip.ProviderIP2Location))
 	ip2RegionProfile, _ := geoip.UpdateProfileForProvider(string(geoip.ProviderIP2Region))
-	operationSnapshot := operations.Collect(r.Context(), s.Config, s.Store, s.Started, time.Now())
-	backups, err := backupservice.List(s.Config.BackupDir)
-	if err != nil {
-		s.renderError(w, r, http.StatusInternalServerError, translate(adminLanguage(r), "err_read_backups"))
-		return
-	}
+	operationSnapshot := operations.Collect(r.Context(), s.effectiveSettings(), s.Store, s.Started, time.Now())
 	data := adminSettingsData{
 		SettingsSection: section, GeoIPPending: !sameGeoIPSettings(s.effectiveSettings(), cfg),
 		pageLayout:     s.adminLayout(r, session, translate(adminLanguage(r), "settings"), "settings"),
@@ -465,7 +469,25 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 		DBIPOfficialURL: dbipProfile.URL, MaxMindOfficialURL: maxMindProfile.URL, IP2LocationOfficialURL: ip2LocationProfile.URL,
 		IP2RegionOfficialURL:  ip2RegionProfile.URL,
 		MaxMindConfigured:     cfg.MaxMindAccountID != "" && cfg.MaxMindLicenseKey != "",
-		IP2LocationConfigured: cfg.IP2LocationToken != "", Backups: backups,
+		IP2LocationConfigured: cfg.IP2LocationToken != "",
+	}
+	if section == "maintenance" {
+		// Keep the schedule editable even if its destination is unavailable.
+		data.Backups, err = backupservice.List(s.Config.BackupDir)
+		if err != nil {
+			data.Error = translate(data.Lang, "err_read_backups")
+		}
+		data.AutoBackup = cfg.AutoBackup
+		data.AutoNext = s.backupNext.Load()
+		for _, archive := range data.Backups {
+			if archive.Automatic && archive.HasChecksum {
+				if data.AutoLatest == nil {
+					data.AutoLatest = &archive.ModifiedAt
+				}
+				data.AutoSize += archive.Size
+				data.AutoCount++
+			}
+		}
 	}
 	if section == "service" {
 		sites, err := s.Store.ListSites(r.Context())
@@ -488,7 +510,9 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	data.GeoIPDatasets = s.geoIPDatasetStatuses(cfg, operationSnapshot.Tasks, time.Now(), data.Lang)
 	data.Flash = adminFlash(r)
-	data.Error = r.URL.Query().Get("error")
+	if data.Error == "" {
+		data.Error = r.URL.Query().Get("error")
+	}
 	s.renderPage(w, r, "settings", data)
 }
 
@@ -741,6 +765,7 @@ func (s *Server) adminResetSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mapCache.deleteSite(siteID)
+	s.logger.Warn("site data reset", "site_id", siteID)
 	s.redirect(w, r, "/admin/sites/"+siteID+"?saved=reset#danger", http.StatusSeeOther)
 }
 
@@ -776,6 +801,7 @@ func (s *Server) adminDeleteSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mapCache.deleteSite(siteID)
+	s.logger.Warn("site deleted", "site_id", siteID)
 	s.redirect(w, r, "/admin/sites?saved=deleted", http.StatusSeeOther)
 }
 
@@ -1151,6 +1177,8 @@ func adminFlash(r *http.Request) string {
 		key = "flash_deleted"
 	case "backup":
 		key = "flash_backup"
+	case "auto-backup":
+		key = "auto_saved"
 	case "cleanup":
 		key = "flash_cleanup"
 	case "geoip":
@@ -1274,6 +1302,9 @@ func formatUTCValue(input any) string {
 }
 
 func operationWarning(value, lang string) string {
+	if value == "auto_backup_failed" || value == "auto_overdue" {
+		return translate(lang, value)
+	}
 	labels := map[string]string{
 		"disk_low": "可用磁盘空间不足", "geoip_missing": "部分 GeoIP 数据源缺少文件或凭据", "geoip_stale": "有 GeoIP 数据库超过 35 天未更新",
 		"backup_missing": "尚未创建备份", "backup_stale": "最近备份超过 48 小时", "cleanup_stale": "自动清理超过 2 小时未成功完成",
@@ -1309,6 +1340,9 @@ func operationWarning(value, lang string) string {
 }
 
 func operationLabel(value, lang string) string {
+	if value == "auto_backup" {
+		return translate(lang, "auto_backup")
+	}
 	labels := map[string]string{"backup": "备份", "cleanup": "维护清理", "geoip_update": "GeoIP 更新", "self_update": "版本更新"}
 	if lang == "ja" {
 		labels = map[string]string{"backup": "バックアップ", "cleanup": "メンテナンス", "geoip_update": "GeoIP 更新", "self_update": "バージョン更新"}

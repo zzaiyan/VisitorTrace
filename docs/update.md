@@ -4,6 +4,14 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.8.1 - 2026-12-29
+
+- Enable automatic backups under **Administrator Settings → Maintenance and updates**. Choose the interval and retention count. The first run starts on activation and missed intervals produce one catch-up copy. Old automatic backups rotate only after verification. Manual backups and pre-update snapshots rotate separately.
+- Operations prioritizes failed tasks and offers an issues-only view with readable mobile summaries. Service logs skip idle cleanups, coalesce repeated request errors and record meaningful cleanup, backup and administrative events.
+- Restore spacing between self-tracking and Operations on the dashboard.
+
+Upgrading from 0.8.0 keeps schema 13 and requires no configuration or embed changes. Automatic backups are off by default. The suggested schedule keeps seven copies at 24-hour intervals. Use one scheduler if you already run an external timer.
+
 ## 0.8.0 - 2026-12-29
 
 - Organize sites with named groups and drag the handle to reorder or group them. Click the handle to choose a destination and position with the keyboard. Switch between cards and a compact list. The instance saves the layout and each browser remembers its preferred view.
