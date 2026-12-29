@@ -4,6 +4,14 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.8.2 - 2026-12-29
+
+- Map tooltips show the city first and the available province or state and country or region below. Duplicate levels are omitted. Small widgets use a compact tooltip.
+- Embedded maps and static SVGs use relative coordinates. In a 480 × 246 widget with 22 synthetic markers, the gzipped frame body fell from 108.7 KiB to 40.6 KiB.
+- Site and Traffic Analytics maps load detailed boundaries when visible, preserving pan and zoom. The standard map remains interactive if the extra layer fails to load. Public overviews keep the standard map.
+
+Upgrading from 0.8.1 retains schema 13. No configuration changes, embed edits or historical lookups are required. The added detail does not change visitor coordinates or counts.
+
 ## 0.8.1 - 2026-12-29
 
 - Enable automatic backups under **Administrator Settings → Maintenance and updates**. Choose the interval and retention count. The first run starts on activation and missed intervals produce one catch-up copy. Old automatic backups rotate only after verification. Manual backups and pre-update snapshots rotate separately.

@@ -162,3 +162,18 @@ func TestEnglishMarkerLabelsKeepOriginalPositions(t *testing.T) {
 		t.Fatal("unexpected fallback or extra marker")
 	}
 }
+
+func TestWidgetMarkerHasCityTitleAndParentLine(t *testing.T) {
+	svg, err := Render(store.PublicMapData{Points: []store.MapPoint{
+		{CountryCode: "CN", RegionCode: "GD", City: "广州", Latitude: 23, Longitude: 113, Pageviews: 12, UniqueVisitors: 5},
+		{CountryCode: "CN", RegionCode: "JS", City: "苏州", Latitude: 31, Longitude: 120, Pageviews: 1, UniqueVisitors: 1},
+	}}, DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{`data-city="Guangzhou"`, `data-area="Guangdong, China"`, `<title>Guangzhou, Guangdong, China: 12 Pageviews, 5 Unique Visitors</title>`, `data-city="Suzhou"`, `data-area="Jiangsu, China"`} {
+		if !strings.Contains(string(svg), text) {
+			t.Errorf("missing %s", text)
+		}
+	}
+}

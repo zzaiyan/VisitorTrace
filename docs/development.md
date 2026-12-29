@@ -70,7 +70,7 @@ Release chart instances and listeners on `vt:before-swap`. Use `vt:after-swap` t
 
 The [brand mark](../internal/server/assets/mark.svg) also serves as the favicon. To regenerate the banner and login artwork, run `CHROME_BIN=/path/to/chrome node tools/build-brand.cjs` from the repository root with Chromium and `playwright-core` available. The decorative dots use the project's basemap. The analytics maps retain their full geometry. Capture documentation screenshots with demo data only.
 
-Use Node.js 24 to rebuild browser bundles. `web/analytics-entry.js` imports selected ECharts modules, while `web/assets/world.geo.json` and the SVG basemap come from the same vendored `@surbowl/world-geo-json-zh` 2.1.5 source (see [basemap provenance](../tools/basemap/README.md)); the generator preserves small islands and ten-dash polygons. Run:
+Use Node.js 24 to rebuild browser bundles. `web/analytics-entry.js` imports selected ECharts modules, while `web/assets/world.geo.json` and the SVG basemap come from the same vendored `@surbowl/world-geo-json-zh` 2.1.5 source (see [basemap provenance](../tools/basemap/README.md)); the generator preserves small islands and ten-dash polygons. The admin console fetches a separate embedded `world-detail.json` for visible maps. Regenerate it with the pinned Natural Earth input as described in the basemap guide. Run:
 
 ```sh
 make frontend
@@ -153,15 +153,15 @@ A production binary with self-update enabled can still be built locally:
 
 ```sh
 make build \
-  VERSION=0.8.1 \
+  VERSION=0.8.2 \
   UPDATE_PUBLIC_KEY="BASE64_RAW_ED25519_PUBLIC_KEY"
 ```
 
 Releases use semantic-version tags. Once CI on `main` is green, create and push a tag:
 
 ```sh
-git tag -a v0.8.1 -m "VisitorTrace v0.8.1"
-git push origin v0.8.1
+git tag -a v0.8.2 -m "VisitorTrace v0.8.2"
+git push origin v0.8.2
 ```
 
 `.github/workflows/release.yml` reruns the tests, builds `visitortrace-<version>-linux-amd64` and `visitortrace-<version>-linux-arm64` with `CGO_ENABLED=0`, and embeds the version, commit, build time, database schema, and public key. It derives SHA-256 digests, sizes, and the update manifest from the actual files, then verifies the result with the final public key. Each Release also carries the unmodified GPL text and a source archive generated from the same tagged commit; all files are covered by `checksums.txt`. Verified assets are uploaded to a draft Release and published only after every step succeeds. A rerun can refresh that draft but cannot overwrite an already published release. SemVer tags containing `-` become prereleases and do not replace the stable `releases/latest` target.
@@ -170,10 +170,10 @@ To generate a manifest locally:
 
 ```sh
 go run ./tools/release-manifest generate \
-  --version 0.8.1 \
+  --version 0.8.2 \
   --published-at 2026-12-20T00:00:00Z \
-  --asset linux-amd64=dist/visitortrace-0.8.1-linux-amd64 \
-  --asset linux-arm64=dist/visitortrace-0.8.1-linux-arm64 \
+  --asset linux-amd64=dist/visitortrace-0.8.2-linux-amd64 \
+  --asset linux-arm64=dist/visitortrace-0.8.2-linux-arm64 \
   --output manifest.unsigned.json
 
 go run ./tools/release-manifest sign \

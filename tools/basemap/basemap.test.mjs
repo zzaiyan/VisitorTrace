@@ -82,3 +82,84 @@ function inRing(ring, [x, y]) {
   }
   return inside;
 }
+
+function ringsOf(feature) {
+  const g = feature.geometry;
+  return (g.type === "Polygon" ? [g.coordinates] : g.coordinates).flat();
+}
+
+function signedArea(points) {
+  return points.reduce((sum, [x, y], i) => {
+    const [nextX, nextY] = points[(i + 1) % points.length];
+    return sum + x * nextY - nextX * y;
+  }, 0);
+}
+
+test("compact widget paths preserve every ring, winding and shared vertex", async () => {
+  const svg = await readFile(new URL("../../internal/maprender/assets/world.path", import.meta.url), "utf8");
+  assert.ok(svg.length < 100000);
+  const paths = [...svg.matchAll(/M([^Z]+)Z/g)];
+  const rings = map.features.flatMap(ringsOf);
+  assert.equal(paths.length, rings.length);
+  const shared = new Map();
+  for (const [index, ring] of rings.entries()) {
+    const coords = paths[index][1].match(/-?\d+(?:\.\d+)?/g).map(Number);
+    assert.equal(coords.length, 2 * (ring.length - 1));
+    const points = [];
+    let x = 0, y = 0;
+    for (let i = 0; i < ring.length - 1; i++) {
+      x += coords[2*i];
+      y += coords[2*i+1];
+      points.push([x, y]);
+      const [lon, lat] = ring[i];
+      assert.ok(Math.abs(x - (lon + 180) * 1000 / 360) < 0.05001);
+      assert.ok(Math.abs(y - (90 - lat) * 1000 / 360) < 0.05001);
+      const projected = [x.toFixed(3), y.toFixed(3)];
+      if (shared.has(String(ring[i]))) assert.deepEqual(projected, shared.get(String(ring[i])));
+      shared.set(String(ring[i]), projected);
+    }
+    assert.equal(Math.sign(signedArea(points)), -Math.sign(signedArea(ring)), "ring " + index);
+  }
+});
+
+test("console detail decodes in ECharts, preserves identities and only refines existing rings", async () => {
+  const { default: parse } = await import("echarts/lib/coord/geo/parseGeoJson.js");
+  const detail = JSON.parse(await readFile(new URL("../../internal/server/assets/world-detail.json", import.meta.url)));
+  assert.equal(parse(detail).length, map.features.length);
+  let count = 0;
+  for (const [i, feature] of detail.features.entries()) {
+    const base = map.features[i];
+    assert.deepEqual(feature.properties, base.properties);
+    const rings = ringsOf(feature);
+    assert.equal(rings.length, ringsOf(base).length);
+    const vertices = new Set();
+    for (const ring of rings) {
+      count += ring.length;
+      assert.deepEqual(ring[0], ring.at(-1));
+      assert.ok(Math.abs(signedArea(ring)) > 0);
+      for (const [j, point] of ring.entries()) {
+        vertices.add(String(point));
+        if (j) assert.ok(Math.abs(point[0] - ring[j-1][0]) < 180);
+      }
+    }
+    for (const point of ringsOf(base).flat()) {
+      // Intersections at the cut move with the higher-resolution coastline.
+      if (point[0] === -170 || point[0] === 190) continue;
+      const [x, y] = point.map(n => Math.round(n * detail.UTF8Scale) / detail.UTF8Scale);
+      if (vertices.has([x, y].join(","))) continue;
+      // The wrap union removes redundant horizontal vertices and artificial
+      // date-line segments that are interior to the joined country.
+      if (x === 180 && contains(feature.geometry, [x, y])) continue;
+      assert.ok(rings.some(ring => ring.some(([a, b], j) => {
+        const [u, v] = ring[(j + 1) % ring.length];
+        return b === y && v === y && (a - x) * (u - x) <= 0;
+      })), feature.properties.name + " lost " + point);
+    }
+  }
+  assert.ok(count > 80000);
+  const russia = detail.features.find(f => f.properties.iso_a3 === "RUS");
+  for (const latitude of [66, 71.2]) assert.ok(!hasSeamEdgeAt(russia.geometry, latitude));
+  for (const point of [[121.56,25.03],[91.86,27.59],[123.45,25.72],[124.55,25.91]]) {
+    assert.deepEqual(detail.features.filter(f => contains(f.geometry, point)).map(f => f.properties.iso_a3), ["CHN"]);
+  }
+});

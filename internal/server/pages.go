@@ -49,6 +49,7 @@ var consoleStyles = func() []byte {
 var pageAssetRevision = func() string {
 	hash := sha256.New()
 	hash.Write(consoleStyles)
+	hash.Write(worldDetail)
 	for _, name := range []string{"assets/mark.svg", "assets/atlas.webp", "assets/analytics.js", "assets/app.js"} {
 		data, err := pageAssets.ReadFile(name)
 		if err == nil {
@@ -996,6 +997,7 @@ func (s *Server) publicAnalyticsMap(w http.ResponseWriter, r *http.Request) {
 }
 
 type analyticsChartPoint struct {
+	Area string  `json:"area,omitempty"`
 	Name string  `json:"name"`
 	Lon  float64 `json:"lon"`
 	Lat  float64 `json:"lat"`
@@ -1040,8 +1042,8 @@ func analyticsChartPoints(points []store.MapPoint, lang string) []analyticsChart
 		if point.City == "" {
 			continue
 		}
-		name := geoip.EnglishPlace(point.CountryCode, point.RegionCode, point.City).CityLabel(translate(lang, "unknown"))
-		result = append(result, analyticsChartPoint{Name: name, Lon: point.Longitude, Lat: point.Latitude, PV: point.Pageviews, UV: point.UniqueVisitors})
+		name, area := geoip.EnglishPlace(point.CountryCode, point.RegionCode, point.City).MapLabels(translate(lang, "unknown"))
+		result = append(result, analyticsChartPoint{Name: name, Area: area, Lon: point.Longitude, Lat: point.Latitude, PV: point.Pageviews, UV: point.UniqueVisitors})
 	}
 	return result
 }

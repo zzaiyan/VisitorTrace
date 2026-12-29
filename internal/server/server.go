@@ -31,6 +31,11 @@ import (
 	"github.com/zzaiyan/VisitorTrace/internal/visitor"
 )
 
+//go:embed assets/world-detail.json
+var worldDetail []byte
+
+var worldDetailETag = fmt.Sprintf("\"%x\"", sha256.Sum256(worldDetail))
+
 //go:embed assets/tracker.js
 var trackerJS string
 
@@ -221,6 +226,11 @@ func (s *Server) Handler() http.Handler {
 			http.ServeFileFS(w, r, pageAssets, "assets/"+name)
 		})
 	}
+	mux.HandleFunc("GET /assets/world-detail.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		writePublicBody(w, r, worldDetail, worldDetailETag)
+	})
 	mux.HandleFunc("GET /assets/analytics.js", s.scriptAsset("analytics.js"))
 	mux.HandleFunc("GET /assets/app.js", s.scriptAsset("app.js"))
 	mux.HandleFunc("GET /admin", s.adminDashboard)
