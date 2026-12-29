@@ -36,15 +36,15 @@ make build
 
 ## 安装发布版
 
-正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.7.3` 的 AMD64 版本：
+正式版本在 GitHub Releases 提供带版本号且无需 Go 环境的 Linux 二进制。根据服务器架构选择 `visitortrace-<版本>-linux-amd64` 或 `visitortrace-<版本>-linux-arm64`，同时下载 `checksums.txt`。例如，校验 `0.8.0` 的 AMD64 版本：
 
 ```sh
-grep ' visitortrace-0.7.3-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.7.3-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.8.0-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.8.0-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-实际安装时将 `0.7.3` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
+实际安装时将 `0.8.0` 替换为下载的版本号；ARM64 服务器使用 `linux-arm64` 文件名。每个 Release 还会提供 GPL 文本和来自同一标签的对应源码归档。Release 清单另有 Ed25519 签名，供内置自更新器验证；手工安装时仍应先核对 `checksums.txt`。使用发布版时，后续示例中的 `./bin/visitortrace` 对应 `$HOME/.local/bin/visitortrace`。
 
 ## 初始化
 
@@ -114,13 +114,19 @@ curl -sS http://127.0.0.1:8790/health/ready
 
 Admin Console 可管理 Site 设置、Pageview 接收和公开状态、Map Preset，并查看原始 IP、路径、浏览器、操作系统和 Visitor Digest。访客概览 只展示聚合统计。
 
-站点管理使用独立的 `/admin/sites` 列表，新建 Site 是列表中的单独操作。每个 Site 页面按全部历史的可交互访客地图、接入代码、站点设置、Map Preset、最近记录和危险操作组织；地图读取管理员权限下的聚合数据，即使 Site 已关闭公开展示仍可使用。站点设置进一步分为基本信息与 Allowed Origins、统计与保留规则、采集与公开控制。
+「站点管理」默认使用卡片视图。右上角可以切换为列表，每行一个站点。浏览器会记住视图偏好。
+
+新站点会自动加入「默认分组」。拖住六点手柄，将站点拖到另一项的边缘即可排序。将「默认分组」内的两个站点叠放，输入名称并保存即可建组。也可以点击「新建分组」批量选择站点。点击手柄可直接指定分组和位置，点击「编辑分组」可改名、调整组序或解散分组。分组和顺序保存在当前实例中。解散分组后，组内站点移回「默认分组」，站点数据和统计规则保持不变。
+
+每个 Site 页面按全部历史的可交互访客地图、接入代码、站点设置、Map Preset、最近记录和危险操作组织；地图读取管理员权限下的聚合数据，即使 Site 已关闭公开展示仍可使用。站点设置进一步分为基本信息与 Allowed Origins、统计与保留规则、采集与公开控制。
 
 「最近记录」按时间从新到旧显示最多 20 条访问，包含时间、采集方式、访问页面、位置、客户端和原始 IP。桌面端表格根据可用高度展开，滚动时保留表头。窄屏或较矮的窗口中，列表跟随页面滚动。点击「查看该站点全部记录」，可搜索、筛选或导出该站点保留期内的全部明细。
 
 ### 访客概览与访问分析
 
 **访客概览**面向读者，默认展示全部历史，可切换近 30 天或 90 天。页面展示地图、城市与国家或地区排名及简要趋势。旧的 7 天链接仍可访问。按天和自定义日期查询仅供后台使用。旧版带 `start` 和 `end` 参数的备用 SVG 地址请改用 `analytics-map.svg?range=30d`、`90d` 或 `all`。
+
+访客概览、站点详情和访问分析的交互式地图支持滚轮缩放、双指捏合和拖动。点击定位按钮可重置视角。嵌入式地图控件的视角固定。
 
 在「站点设置」填写「公开页返回链接」即可显示“返回网站”。只允许填写已配置来源下的 HTTP 或 HTTPS 地址，不含凭据、查询参数或锚点。留空不会从采集白名单推断网站地址。
 
@@ -133,6 +139,10 @@ Admin Console 可管理 Site 设置、Pageview 接收和公开状态、Map Prese
 1. 进入「管理员设置 → 服务配置」，先核对公开 Base URL。反向代理需正确传递访问域名和协议。
 2. 首次启动会自动创建一个私有 VisitorTrace 站点。部署在反向代理后时，请确认这个站点的允许来源包含公开域名。程序根据公开 Base URL 或本机监听地址设置初始来源。可以在「公开页面访问统计」中更换目标。保存后立即生效。新站点默认时区为 Asia/Shanghai，明细保留 30 天。
 3. 通过目标站点的「访问分析」查看公开页的访问量。切回「关闭」停止后续采集，已有数据保留。若目标站点删除、公开、暂停接收或不再允许当前来源，将停止加载采集脚本。
+
+管理总览和站点管理把当前目标单列为「自统计」。常规站点的汇总、趋势、默认明细及相应 CSV 均排除该目标。请为自统计使用专用站点。关闭或更换目标后，原站点会回到常规列表。
+
+自统计的榜单和明细按站点当前名称显示公开页面。可以按名称搜索，或点击榜单查看对应访问。未匹配的路径按原样显示，明细详情和 CSV 保留原始路径。
 
 此功能默认开启。只记录浏览器直接打开的公开概览及完整刷新，切换语言、筛选日期、后台操作、嵌入地图及图片加载均不会增加自统计。保存的路径不含查询字符串和锚点。采集沿用普通站点的浏览器标识、IP 记录和定位设置。公开页启用时会提示读者。
 
@@ -484,7 +494,7 @@ visitortrace update apply --config "$HOME/.config/visitortrace/config.json"
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.3-linux-amd64 \
+  --binary ./visitortrace-0.8.0-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

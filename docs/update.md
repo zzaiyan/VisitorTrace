@@ -4,6 +4,15 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.8.0 - 2026-12-29
+
+- Organize sites with named groups and drag the handle to reorder or group them. Click the handle to choose a destination and position with the keyboard. Switch between cards and a compact list. The instance saves the layout and each browser remembers its preferred view.
+- The dashboard, regular site totals, default records and their CSV export now exclude the selected self-tracking destination. Its reports show the current site names for recognized public pages. Search by name or open matching records. Raw paths remain available in details and exports.
+- Zoom interactive maps with the wheel or a two-finger pinch. Traffic Analytics puts the map and location coverage near the top. Embedded widgets retain their fixed viewport.
+- Navigation, filters, dialogs and copy controls give clearer feedback across desktop and touch screens, with support for reduced motion.
+
+Upgrading from 0.7.3 keeps schema 13, settings, history and embed code unchanged. If you used a regular site for self-tracking, all of that site's traffic appears separately while it is selected.
+
 ## 0.7.3 - 2026-12-27
 
 - After a visit is recorded, the next request refreshes that site's maps at their existing URLs. Interactive maps reuse snapshots for up to 30 seconds and static SVGs for up to 60 seconds.

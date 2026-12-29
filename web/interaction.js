@@ -23,35 +23,7 @@ export function reveal(node) {
   );
 }
 
-// Move only the selection surface. Labels stay legible and hit targets never move.
-export function selectedBox() {
-  const active = document.querySelector(".range-nav [aria-current]");
-  return (
-    active?.querySelector(".range-slide")?.getBoundingClientRect() ||
-    active?.getBoundingClientRect()
-  );
-}
-
-export function finishView(options, previousBox) {
-  const selected = document.querySelector(".range-nav [aria-current]");
-  if (previousBox && selected?.animate && !reduced.matches) {
-    const box = selected.getBoundingClientRect();
-    if (box.width && Math.abs(box.y - previousBox.y) < 4 && box.x !== previousBox.x) {
-      const slide = document.createElement("span");
-      slide.className = "range-slide";
-      selected.append(slide);
-      const animation = slide.animate(
-        [
-          {
-            transform: `translateX(${previousBox.x - box.x}px) scaleX(${previousBox.width / box.width})`,
-          },
-          { transform: "none" },
-        ],
-        timing,
-      );
-      animation.onfinish = animation.oncancel = () => slide.remove();
-    }
-  }
+export function finishView(options) {
   const heading = document.getElementById("record-results");
   if (heading && (options.paging || options.filter)) {
     const box = heading.getBoundingClientRect();

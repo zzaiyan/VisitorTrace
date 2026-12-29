@@ -36,15 +36,15 @@ make build
 
 ## Install a Release
 
-GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.7.3` on AMD64:
+GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.8.0` on AMD64:
 
 ```sh
-grep ' visitortrace-0.7.3-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.7.3-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.8.0-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.8.0-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-Replace `0.7.3` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
+Replace `0.8.0` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
 
 ## Initialize
 
@@ -114,13 +114,19 @@ When a Base URL has a path, prepend that path to each route above.
 
 The Admin Console manages Site settings, collection and publication state, Map Presets, and sensitive Pageview Record fields such as original IP, path, browser, operating system, and Visitor Digest. Visitor Overview exposes aggregate data only.
 
-Site management has a dedicated list at `/admin/sites`; creating a Site is a separate action from that list. Each Site page is organized into an all-history interactive visitor map, integration, settings, Map Preset, recent records, and destructive operations. The map reads Administrator-authorized aggregates and remains available when public publishing is disabled. Site settings group identity and Allowed Origins, counting and retention rules, and collection/publication controls separately.
+The Sites page opens in card view. Use the controls at the top right to switch to a list with one row per site. Your browser remembers the view.
+
+New sites start in the **Default group**. Drag the six-dot handle to the edge of another site to reorder. Within the default group, drop one site onto the center of another to name and save a group, or select **New group** to pick several sites. Click the handle to choose a group and position directly. **Edit group** lets you rename, reorder or dissolve a group. Groups and ordering are saved on the instance. Dissolving a group returns its members to the **Default group** and preserves site data and counting rules.
+
+Each Site page is organized into an all-history interactive visitor map, integration, settings, Map Preset, recent records, and destructive operations. The map reads Administrator-authorized aggregates and remains available when public publishing is disabled. Site settings group identity and Allowed Origins, counting and retention rules, and collection/publication controls separately.
 
 **Recent records** shows up to 20 visits, newest first, with time, collection method, visited page, location, client and original IP. The table adapts to the available desktop height and keeps its header visible as you scroll. On narrow or short screens the list scrolls with the page. Select **View all Site records** to search, filter or export the full set of retained records for that site.
 
 ### Visitor Overview and Traffic Analytics
 
 **Visitor Overview** defaults to all history. Visitors can select 30 or 90 days, explore the map, browse country and city rankings and see the trend. Existing 7-day links still work. Today and custom date ranges are reserved for the console. Replace old fallback SVG links using `start` and `end` with `analytics-map.svg?range=30d`, `90d` or `all`.
+
+Use the mouse wheel or pinch to zoom and drag to pan on the Visitor Overview, Site and Traffic Analytics maps. The target button resets the view. Embedded widgets have a fixed viewport.
 
 Set **Public website link** in Site settings to show a return link. Use an HTTP or HTTPS page on an allowed origin without credentials, query or fragment. Leave it blank to keep the allowlist private.
 
@@ -133,6 +139,10 @@ Select a path, hostname, browser, operating system, country or city to open matc
 1. Check the public base URL in **Administrator Settings → Service configuration**. Forward the original host and protocol through the reverse proxy.
 2. First startup creates a private VisitorTrace site using the public base URL or local listener. Behind a reverse proxy, check that the public origin is allowed. To change the destination, select another private site under **Track public page visits**. Save to activate immediately. A new site defaults to Asia/Shanghai and a 30-day record retention period.
 3. Open Traffic Analytics for the selected site. Select Off to stop tracking while keeping existing data. Tracking also stops if the site is deleted, published, paused or no longer allows the current origin.
+
+The dashboard and Sites page show the selected destination under **Self-tracking**. Regular site totals, trends, default records and the corresponding CSV exclude this destination. Use a dedicated site for self-tracking. Switching destinations or turning tracking off returns the previous site to the regular list.
+
+Rankings and records show the current site name for recognized overview pages. Search by name or select a ranking to see matching visits. Unmatched paths appear as recorded. Record details and CSV exports retain the original paths.
 
 Tracking is on by default. It counts top-level overview visits and full reloads. Changing the language or date range, opening the console, embedding a map and loading images do not add visits. Recorded paths exclude queries and fragments. The usual visitor identification, raw IP and geolocation settings apply. The overview shows a notice when tracking is enabled.
 
@@ -484,7 +494,7 @@ When a release binary has already been downloaded manually, use the repository s
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.7.3-linux-amd64 \
+  --binary ./visitortrace-0.8.0-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

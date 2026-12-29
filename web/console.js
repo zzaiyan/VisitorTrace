@@ -1,15 +1,11 @@
 import { reveal, showFilters } from "./interaction.js";
 import { trackOverview } from "./self-tracking.js";
+import { installSiteLayout } from "./site-layout.js";
 
 // Keep hash links and ordinary forms usable when JavaScript is disabled.
 function showSection(hash) {
   const nav = document.querySelector(".site-section-nav");
-  if (!nav) {
-    const current = document.querySelector(".settings-jump [aria-current]");
-    if (current)
-      current.parentElement.scrollLeft = current.offsetLeft - current.parentElement.offsetLeft - 12;
-    return;
-  }
+  if (!nav) return;
   const links = [...nav.querySelectorAll('a[href^="#"]')];
   const current = links.find((link) => link.hash === hash) || links[0];
   if (!current) return;
@@ -24,13 +20,11 @@ function showSection(hash) {
   }
   const metrics = document.querySelector(".metric-strip");
   if (metrics) metrics.hidden = current.hash !== "#visitor-map";
-  if (nav.scrollWidth > nav.clientWidth) {
-    nav.scrollLeft = current.offsetLeft - nav.offsetLeft - 12;
-  }
 }
 
 function initialize() {
   trackOverview();
+  installSiteLayout();
   showSection(location.hash);
   showFilters();
   const switcher = document.querySelector("[data-week-switch]");
@@ -43,7 +37,7 @@ export function installConsole() {
   document.addEventListener("vt:after-swap", initialize);
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-week-switch] button");
-    if (!button) return;
+    if (!button || button.getAttribute("aria-pressed") === "true") return;
     const chart = button.closest(".activity-panel");
     const metric = button.dataset.value;
     const values = [...chart.querySelectorAll("strong[data-pv]")];

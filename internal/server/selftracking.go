@@ -98,3 +98,42 @@ func (s *Server) publicTracker(r *http.Request, source string) string {
 	}
 	return s.appPath("/embed/tracker.js?site_id=" + url.QueryEscape(id))
 }
+
+// Resolve only known overview routes in the current tracking destination.
+// Keep raw paths as the keys for rankings, drill-downs and exports.
+type overviewNames map[string]string
+
+func (s *Server) overviewNames(sites []store.Site, trackingID string) overviewNames {
+	names := make(overviewNames)
+	for _, site := range sites {
+		if site.ID == trackingID {
+			continue
+		}
+		path := "/public/" + site.ID
+		for _, prefix := range []string{path, s.appPath(path)} {
+			names[prefix] = site.Name
+			names[prefix+"/analytics"] = site.Name
+		}
+	}
+	return names
+}
+
+func (s *Server) siteOverviewNames(r *http.Request, siteID string) (overviewNames, error) {
+	if siteID != s.trackingID(s.effectiveSettings()) {
+		return nil, nil
+	}
+	sites, err := s.Store.ListSites(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	return s.overviewNames(sites, siteID), nil
+}
+
+func (n overviewNames) Self() bool { return n != nil }
+
+func (n overviewNames) Label(path string) string {
+	if name := n[path]; name != "" {
+		return name
+	}
+	return path
+}

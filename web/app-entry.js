@@ -1,5 +1,6 @@
 import "./auth-dialog.js";
-import { pendingView, selectedBox, finishView, installDisclosures } from "./interaction.js";
+import { pendingView, finishView, installDisclosures } from "./interaction.js";
+import { installNavigation } from "./navigation.js";
 import { installConsole } from "./console.js";
 
 // VisitorTrace application navigation.
@@ -20,6 +21,7 @@ import { installConsole } from "./console.js";
   if (!window.fetch || !window.DOMParser || !window.AbortController || typeof window.CustomEvent !== "function") return;
   window.__vtNavInstalled = true;
   installConsole();
+  installNavigation();
   installDisclosures();
 
   window.history.scrollRestoration = "manual";
@@ -162,7 +164,6 @@ import { installConsole } from "./console.js";
     document.documentElement.lang = incoming.documentElement.lang;
     syncStylesheets(incoming);
 
-    var previousBox = options.range && selectedBox();
     document.dispatchEvent(new CustomEvent("vt:before-swap"));
 
     // Adopt the rendered body and re-create <script> elements: imported
@@ -201,7 +202,7 @@ import { installConsole } from "./console.js";
     const field = fieldName && document.querySelector("form.records-filter, .custom-range form")?.elements.namedItem(fieldName);
     if (field && field.getClientRects().length) field.focus({ preventScroll: true });
     else restoreFocus(previousActive, triggerHref);
-    finishView(options, previousBox);
+    finishView(options);
     // A quick Back then Forward can beat the debounced scroll listener.
     if (options.paging || options.filter) stampScrollNow();
     surfaceNotices();
@@ -211,7 +212,8 @@ import { installConsole } from "./console.js";
   // an in-place swap the user may be far below it, so lift them into
   // auto-dismissing toasts instead. Full page loads keep the inline notices.
   function surfaceNotices() {
-    var notices = document.querySelectorAll("main > .notice");
+    // Operational warnings belong on the dashboard, even after navigation.
+    var notices = document.querySelectorAll("main > .notice:is(.success, .danger)");
     if (!notices.length) return;
     var host = document.querySelector(".toast-host");
     if (!host) {
@@ -322,7 +324,8 @@ import { installConsole } from "./console.js";
     if (!navigable(url)) return;
     const range = anchor.closest(".range-nav");
     const clear = anchor.matches(".records-filter-section .text-link");
-    if (range && anchor.hasAttribute("aria-current")) {
+    const currentNav = sameDocument(url) && anchor.matches(".side-nav a, .language-nav a, .settings-jump a");
+    if (currentNav || (range && anchor.hasAttribute("aria-current"))) {
       event.preventDefault();
       pendingRead?.abort();
       return;

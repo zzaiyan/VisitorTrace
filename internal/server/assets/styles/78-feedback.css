@@ -1,0 +1,319 @@
+:root {
+  --switch-motion: 240ms cubic-bezier(0.22, 0.78, 0.25, 1);
+  --hover-motion: 200ms cubic-bezier(0.25, 0.6, 0.3, 1);
+  --surface-motion: 220ms ease;
+  --card-edge: linear-gradient(135deg, #9076ff80, #77acf85c, #62d3df4a);
+  --card-hover: 0 6px 20px #1f2d3d19, 0 0 0 3px #7ab0e617;
+}
+
+/* Progressive enhancement. The server's selected item stays visible without JS. */
+.motion-rail {
+  position: relative;
+  isolation: isolate;
+  --selection: var(--panel);
+  --hint: #5146d812;
+  --selection-radius: 7px;
+  --selection-shadow: 0 1px 4px #34468021;
+}
+.motion-rail > :is(.nav-selection, .nav-hint) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  border-radius: var(--selection-radius);
+  background: var(--selection);
+  box-shadow: var(--selection-shadow);
+}
+.motion-rail > .nav-hint {
+  background: var(--hint);
+  opacity: 0;
+  box-shadow: none;
+  transition: opacity 140ms;
+}
+.motion-rail > .nav-hint.is-visible {
+  opacity: 1;
+}
+.side-nav.motion-rail {
+  --selection: #5650d9;
+  --selection-shadow: inset 0 1px 0 #ffffff30, 0 3px 10px #0b0f2933;
+  --selection-radius: 10px;
+  --hint: #ffffff14;
+}
+.admin-language-nav.motion-rail {
+  --selection: #ffffff1b;
+  --hint: #ffffff10;
+}
+.preview-mode-switch.motion-rail {
+  --selection-radius: 4px;
+}
+.settings-jump.motion-rail {
+  --selection: #e6e5ff;
+  --hint: #5146d80c;
+  --selection-radius: 999px;
+  --selection-shadow: none;
+  gap: 5px;
+  padding: 2px 0 10px;
+}
+.settings-jump.motion-rail a {
+  border: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+.settings-jump.motion-rail a[aria-current] {
+  color: var(--accent-strong);
+}
+.site-section-nav.motion-rail a:last-child {
+  color: var(--danger);
+}
+.site-section-nav:has(a:last-child[aria-current]) {
+  --selection: #fbe4e9;
+}
+@media (max-width: 620px) {
+  .site-section-nav:lang(zh).motion-rail {
+    --selection: white;
+    --selection-shadow: var(--shadow);
+    --selection-radius: 8px;
+  }
+  .site-section-nav:lang(zh).motion-rail a {
+    padding-inline: 4px;
+  }
+}
+:is(.side-nav, .language-nav, .range-nav, .switcher, .preview-mode-switch, .settings-jump).motion-rail
+  > :is(a, button):is(:hover, [aria-current], [aria-pressed="true"], [aria-selected="true"]) {
+  background: transparent;
+  box-shadow: none;
+}
+.motion-rail > :is(a, button) {
+  touch-action: manipulation;
+  transition:
+    color 180ms,
+    scale var(--switch-motion);
+}
+.motion-rail > :is(a, button):focus-visible {
+  outline: 2px solid #9189fa;
+  outline-offset: -2px;
+}
+.admin-language-nav a:focus-visible,
+.side-nav a:focus-visible {
+  outline-color: #cccaff;
+}
+
+/* The links and handle are still the only interactive parts of a site card. */
+.site-card,
+.settings-overview-card,
+.preset-card {
+  transition:
+    border-color var(--surface-motion),
+    background-color var(--surface-motion),
+    box-shadow 180ms ease,
+    translate 180ms ease;
+}
+.site-card,
+.settings-overview-card {
+  background:
+    linear-gradient(white, white) padding-box,
+    var(--card-edge) border-box;
+}
+.site-card h2 a,
+.report-grid td a {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.19em;
+  transition:
+    color var(--hover-motion),
+    text-decoration-color var(--hover-motion);
+}
+.site-card h2 a:is(:focus-visible, :hover),
+.report-grid td a:is(:focus-visible, :hover) {
+  color: var(--accent-strong);
+  text-decoration-color: currentColor;
+}
+.site-card .inline-actions,
+.self-summary .inline-actions {
+  gap: 6px;
+}
+.site-card .inline-actions .text-link,
+.self-summary .inline-actions .text-link {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 9px;
+  background-color: #5146d80e;
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+:is(.site-card, .self-summary) .inline-actions .text-link:is(:hover, :focus-visible) {
+  background-color: #5146d81d;
+  box-shadow: 0 2px 5px #1f2d3d12;
+}
+.settings-overview-card strong .icon:last-child,
+.site-map img,
+.ops-details summary .icon:last-child {
+  transition:
+    transform var(--switch-motion),
+    color var(--hover-motion);
+}
+.settings-overview-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.site-card:has(:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: var(--card-hover);
+}
+.site-sections:has(.dragging) .site-card {
+  transition: none;
+  translate: none;
+}
+.site-handle:is(:focus-visible, :hover) {
+  box-shadow: 0 2px 6px #1f2d3d14;
+}
+@media (hover: hover) and (pointer: fine) {
+  .settings-overview-card:hover,
+  .site-sections:not(:has(.dragging)) .site-card:hover {
+    border-color: transparent;
+    box-shadow: var(--card-hover);
+  }
+  .site-sections:not(:has(.dragging)) .site-card:hover .site-handle {
+    color: var(--accent);
+  }
+  .preset-card:hover:not(:has(:checked)) {
+    border-color: #b3acf8;
+    background-color: #fafaff;
+  }
+  .field :is(input, select, textarea):hover:not(:focus, :disabled, [readonly]) {
+    border-color: #a6a2de;
+  }
+  .button:not(:disabled, :active):hover {
+    box-shadow: 0 3px 9px #2822aa17;
+  }
+  .activity-sites article:hover,
+  .public-ranks li:hover {
+    background-color: #5146d809;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .settings-overview-card:hover,
+    .site-sections:not(:has(.dragging)) .site-card:hover {
+      translate: 0 -2px;
+    }
+    .settings-overview-card:hover strong .icon:last-child {
+      transform: translateX(3px);
+      color: var(--accent);
+    }
+    .site-sections:not(:has(.dragging)) .site-map:hover img {
+      transform: scale(1.035);
+    }
+    .settings-overview-card:active {
+      translate: 0 0;
+      transition-duration: 80ms;
+    }
+  }
+}
+.activity-sites article,
+.public-ranks li,
+.site-recent-records tbody tr {
+  transition: background-color var(--hover-motion);
+}
+.activity-sites article:focus-within {
+  background-color: var(--tint);
+}
+.report-grid tbody tr:is(.chart-active, :focus-within, :hover) td:first-child,
+.record-list tr:has(details[open]) td:first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.record-list tr:has(details[open]) {
+  background-color: var(--tint);
+}
+:is(.field input, .field textarea, .field select) {
+  transition:
+    border-color 150ms,
+    background-color 150ms,
+    box-shadow 150ms;
+}
+.switch-control > span::after {
+  transition: transform var(--switch-motion);
+}
+:is(
+  .button,
+  .text-link,
+  .copy-control,
+  .site-handle,
+  .filter-tags a,
+  .pagination a,
+  .map-control,
+  .compare-toggle
+) {
+  transition:
+    background-color var(--hover-motion),
+    color var(--hover-motion),
+    border-color var(--hover-motion),
+    box-shadow var(--hover-motion),
+    scale var(--switch-motion);
+}
+.copy-control:focus-visible {
+  outline: 2px solid #cccaff;
+  outline-offset: -3px;
+}
+.copy-control.copied svg {
+  display: none;
+}
+.copy-control.copied::before {
+  content: "";
+  width: 6px;
+  height: 12px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  translate: 0 -2px;
+}
+@media (pointer: coarse) {
+  :is(.site-card, .self-summary) .inline-actions .text-link {
+    min-height: 36px;
+  }
+  .settings-jump.motion-rail a {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+      .motion-rail a,
+      .motion-rail button,
+      .button,
+      .text-link,
+      .copy-control,
+      .site-handle,
+      .filter-tags a,
+      .map-control,
+      .compare-toggle
+    ):not(:disabled):active {
+    scale: 0.97;
+    transition-duration: 80ms;
+  }
+  .copy-control.copied::before,
+  .layout-status:not(:empty),
+  .ops-details[open] .operations-band,
+  .exports[open] form,
+  .url-override-panel:not([hidden]) {
+    animation: disclose 160ms ease-out;
+  }
+  dialog[open] {
+    animation: dialog-enter 200ms cubic-bezier(0.22, 0.78, 0.25, 1);
+  }
+  dialog[open]::backdrop {
+    animation: backdrop-enter 160ms ease-out;
+  }
+  @keyframes dialog-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.97);
+    }
+  }
+  @keyframes backdrop-enter {
+    from {
+      opacity: 0;
+    }
+  }
+}

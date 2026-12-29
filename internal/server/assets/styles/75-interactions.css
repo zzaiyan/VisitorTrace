@@ -32,10 +32,6 @@ main[aria-busy="true"]::before {
     box-shadow 120ms,
     scale 100ms;
 }
-:is(.side-nav, .language-nav, .range-nav, .settings-jump, .pagination, .filter-tags) a:active,
-:is(.switcher button, .map-control, .button, .compare-toggle):active {
-  scale: 0.97;
-}
 :is(.side-nav, .language-nav, .range-nav, .settings-jump) a:focus-visible,
 .map-control:focus-visible {
   outline: 2px solid #978efc;
@@ -58,21 +54,6 @@ main[aria-busy="true"]::before {
   color: var(--accent-strong);
   background: #ffffff85;
   box-shadow: none;
-}
-.range-nav a[aria-current]:has(.range-slide) {
-  background: none;
-  box-shadow: none;
-  transition: none;
-}
-.range-slide {
-  position: absolute;
-  inset: 0;
-  background: white;
-  border-radius: inherit;
-  box-shadow: 0 1px 4px #3446801c;
-  transform-origin: left;
-  z-index: -1;
-  pointer-events: none;
 }
 @supports selector(details::details-content) {
   .date-tools .custom-range {

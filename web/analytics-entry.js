@@ -113,10 +113,7 @@ function mountCharts(event) {
         options.geo.zoom = saved.zoom;
       }
       map.setOption(options);
-      // Normal wheel gestures scroll the page, even over a full-width atlas.
-      mapElement.addEventListener("wheel", (event) => {
-        if (!event.ctrlKey && !event.metaKey) event.stopPropagation();
-      }, { capture: true, passive: true });
+      installPinchZoom(mapElement, map);
       installMapControls(mapElement, map, labels, () => {
         map.dispatchAction({ type: "hideTip" });
         map.setOption({ geo: { center: defaultCenter.slice(), zoom: defaultZoom } }, { lazyUpdate: false });
@@ -172,6 +169,35 @@ function savedMapState() {
   if (!saved || saved.path !== window.location.pathname) return null;
   if (!Array.isArray(saved.center) || saved.center.length !== 2 || typeof saved.zoom !== "number") return null;
   return saved;
+}
+
+// ECharts handles wheel and drag. Its fixed step per touch event can cancel
+// out when the browser reports the two fingers in separate events. Use the
+// actual distance ratio, anchored at the midpoint, for two-finger zoom.
+function installPinchZoom(element, chart) {
+  let distance = 0;
+  function pinch(event) {
+    if (event.touches.length !== 2) {
+      distance = 0;
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const [a, b] = event.touches;
+    const next = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (event.type === "touchmove" && distance && next && next !== distance) {
+      const rect = element.getBoundingClientRect();
+      chart.dispatchAction({
+        type: "geoRoam", geoIndex: 0, zoom: next / distance,
+        originX: (a.clientX + b.clientX) / 2 - rect.left,
+        originY: (a.clientY + b.clientY) / 2 - rect.top,
+      });
+    }
+    distance = next;
+  }
+  for (const type of ["touchstart", "touchmove"]) {
+    element.addEventListener(type, pinch, { capture: true, passive: false });
+  }
 }
 
 function installMapControls(element, chart, labels, reset) {
@@ -239,18 +265,21 @@ function addDimensionChart(charts, id, options) {
   const element = document.getElementById(id);
   if (!element) return;
   const chart = echarts.init(element, null, { renderer: "svg" });
-  chart.setOption(options);
-  // Use the same date-scoped links as the keyboard-accessible table.
+  // Bind by raw key and data index. Different pages can have identical titles.
   const links = new Map(Array.from(element.closest("[data-ranking]").querySelectorAll("tr[data-value]"),
     row => [row.dataset.value, row.querySelector("a")]));
-  chart.on("click", ({name}) => links.get(name)?.click());
-  chart.on("mouseover", ({ name }) => links.get(name)?.closest("tr").classList.add("chart-active"));
-  chart.on("mouseout", ({ name }) => links.get(name)?.closest("tr").classList.remove("chart-active"));
+  const keys = options.yAxis?.data;
+  if (keys) options.yAxis.data = keys.map(key => links.get(key)?.textContent || key);
+  chart.setOption(options);
+  const linkFor = ({ name, dataIndex }) => links.get(keys ? keys[dataIndex] : name);
+  chart.on("click", event => linkFor(event)?.click());
+  chart.on("mouseover", event => linkFor(event)?.closest("tr").classList.add("chart-active"));
+  chart.on("mouseout", event => linkFor(event)?.closest("tr").classList.remove("chart-active"));
   for (const [name, link] of links) {
     if (!link) continue;
     const row = link.closest("tr");
     const dataIndex = options.series[0].type === "bar"
-      ? options.yAxis.data.indexOf(name)
+      ? keys.indexOf(name)
       : options.series[0].data.findIndex(item => item.name === name);
     if (dataIndex < 0) continue;
     const highlight = () => chart.dispatchAction({ type: "highlight", seriesIndex: 0, dataIndex });
