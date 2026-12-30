@@ -103,18 +103,25 @@ func (c *Client) setBaseURL(value string) { c.baseURL = value }
 // result, including negative results so unanswered addresses are not
 // re-queried.
 func (c *Client) Lookup(ctx context.Context, address netip.Addr) (geoip.Location, error) {
+	l, _, err := c.LookupWithCache(ctx, address)
+	return l, err
+}
+
+// LookupWithCache distinguishes a cached answer (including a cached miss)
+// from a network lookup without a second cache read.
+func (c *Client) LookupWithCache(ctx context.Context, address netip.Addr) (geoip.Location, bool, error) {
 	if c == nil || !address.IsValid() {
-		return geoip.Location{}, nil
+		return geoip.Location{}, false, nil
 	}
 	if cached, ok := c.cached(address); ok {
-		return cached.location, nil
+		return cached.location, true, nil
 	}
 	location, err := c.fetch(ctx, address)
 	if err != nil {
-		return geoip.Location{}, err
+		return geoip.Location{}, false, err
 	}
 	c.store(address, location)
-	return location, nil
+	return location, false, nil
 }
 
 func (c *Client) cached(address netip.Addr) (cacheEntry, bool) {
@@ -211,7 +218,7 @@ func (c *Client) fetchTencent(ctx context.Context, address netip.Addr) (geoip.Lo
 		}
 		return geoip.Location{}, fmt.Errorf("tencent IP location failed: %s", payload.Message)
 	}
-	city := strings.TrimSuffix(payload.Result.AdInfo.City, "市")
+	city := geoip.TrimCitySuffix(payload.Result.AdInfo.City)
 	latitude := payload.Result.Location.Lat
 	longitude := payload.Result.Location.Lng
 	location := geoip.Location{
@@ -256,7 +263,7 @@ func (c *Client) fetchAMap(ctx context.Context, address netip.Addr) (geoip.Locat
 		CountryCode: "CN",
 		CountryName: "中国",
 		RegionName:  province,
-		City:        strings.TrimSuffix(city, "市"),
+		City:        geoip.TrimCitySuffix(city),
 	}
 	if city != "" {
 		if latitude, longitude, ok := amapRectangleCenter(decodeAMapString(payload.Rectangle)); ok {

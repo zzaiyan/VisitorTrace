@@ -70,7 +70,7 @@ func (s *Server) runRecordGeoIPRefresh(siteID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
 	defer cancel()
 	result, err := s.Store.RefreshPageviewGeoIPWithProgress(ctx, siteID, func(address netip.Addr) store.PageviewGeography {
-		location := s.locate(ctx, address)
+		location := s.locate(ctx, address, nil)
 		return store.PageviewGeography{
 			CountryCode: location.CountryCode, RegionCode: location.RegionCode, City: location.City,
 			Latitude: location.Latitude, Longitude: location.Longitude,

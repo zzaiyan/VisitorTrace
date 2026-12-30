@@ -92,6 +92,11 @@ func looksLikeDBIPFinePlace(value string) bool {
 	lower := strings.ToLower(strings.TrimSpace(value))
 	for _, suffix := range []string{" district", " subdistrict", " residential district", " county", " town", " village", " street", "区", "街道", "镇", "乡", "村", "县"} {
 		if strings.HasSuffix(lower, suffix) {
+			// A reviewed prefecture such as 景德镇 can itself end in 镇.
+			// Require the exact label, never a village alias for a larger city.
+			if a, ok := cityAliasFor("CN", value); ok && a.CountryCode == "CN" && ChineseCity(a.RegionCode, a.City) == value {
+				return false
+			}
 			return true
 		}
 	}

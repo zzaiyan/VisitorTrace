@@ -65,6 +65,7 @@ type Server struct {
 	siteLimit         *ratelimit.Limiter
 	logger            *slog.Logger
 	geoMu             sync.RWMutex
+	geoDiagnostics    geoDiagnostics
 	geoIP             *geoip.Resolver
 	geoForeign        *geoip.Resolver
 	geoChain          *geoip.Chain
@@ -181,34 +182,23 @@ func New(cfg config.Config, st *store.Store, loggers ...*slog.Logger) *Server {
 	return server
 }
 
-// locate resolves visitor geography: the chain handles routing,
-// cross-validation, voting, and post-processing when configured; otherwise
-// the plain resolver answers directly with post-processing.
-func (s *Server) locate(ctx context.Context, address netip.Addr) geoip.Location {
+// Only the pageview path requests diagnostics. Probes and manual refreshes
+// do not contribute to the live counters.
+func (s *Server) locate(ctx context.Context, address netip.Addr, report *geoip.LookupReport) geoip.Location {
 	if !address.IsValid() || address.IsPrivate() || address.IsLoopback() || address.IsUnspecified() {
 		return geoip.Location{}
 	}
 	s.geoMu.RLock()
 	defer s.geoMu.RUnlock()
-	chain := s.geoChain
-	resolver := s.geoIP
-	online := s.geoSingleOnline
-	if chain != nil {
-		return chain.Lookup(ctx, address)
+	if s.geoChain != nil {
+		return s.geoChain.LookupWithReport(ctx, address, report)
 	}
-	if online != nil {
-		lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		location, err := online.Lookup(lookupCtx, address)
-		if err == nil {
-			return geoip.PostprocessLocation(location)
-		}
-		return geoip.Location{}
+	provider := s.Config.GeoIPBasicBackend
+	if provider == "" {
+		provider = s.Config.GeoIPProvider
 	}
-	if resolver != nil {
-		return geoip.PostprocessLocation(resolver.Lookup(address))
-	}
-	return geoip.Location{}
+	backend := geoip.ChainBackend{Name: provider, Online: s.geoSingleOnline, Offline: s.geoIP}
+	return geoip.PostprocessLocation(backend.Lookup(ctx, address, report))
 }
 
 func (s *Server) Handler() http.Handler {
@@ -643,7 +633,11 @@ func (s *Server) recordImagePageview(r *http.Request, configuredSite store.Site,
 }
 
 func (s *Server) recordResolvedPageview(ctx context.Context, configuredSite store.Site, address netip.Addr, digest []byte, hostname, path string, classification useragent.Classification, method string) error {
-	location := s.locate(ctx, address)
+	var report geoip.LookupReport
+	location := s.locate(ctx, address, &report)
+	if len(report.Sources) > 0 {
+		s.geoDiagnostics.observe(location, report)
+	}
 	_, err := s.Store.RecordPageview(ctx, store.PageviewObservation{
 		SiteID:           configuredSite.ID,
 		Hostname:         hostname,

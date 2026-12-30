@@ -48,8 +48,8 @@ func TestLookupTencentCachesResult(t *testing.T) {
 	if location.CountryCode != "CN" || location.RegionName != "江苏省" || location.City != "南京" || location.Latitude == nil || *location.Longitude != 118.78 {
 		t.Fatalf("Lookup = %+v", location)
 	}
-	if _, err := client.Lookup(context.Background(), address); err != nil {
-		t.Fatalf("cached Lookup error: %v", err)
+	if _, cached, err := client.LookupWithCache(context.Background(), address); err != nil || !cached {
+		t.Fatalf("cached lookup hit=%v error=%v", cached, err)
 	}
 	if calls != 1 {
 		t.Fatalf("server called %d times, want 1 (cached)", calls)
@@ -228,9 +228,9 @@ func TestCacheMissExpiryAndClientLifetime(t *testing.T) {
 	if _, err := client.Lookup(t.Context(), addr); err == nil {
 		t.Fatal("expected HTTP error")
 	}
-	for range 2 {
-		if _, err := client.Lookup(t.Context(), addr); err != nil {
-			t.Fatal(err)
+	for i := range 2 {
+		if _, cached, err := client.LookupWithCache(t.Context(), addr); err != nil || cached != (i == 1) {
+			t.Fatalf("empty result %d cached=%v err=%v", i, cached, err)
 		}
 	}
 	if calls != 2 {

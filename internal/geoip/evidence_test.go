@@ -71,7 +71,7 @@ func TestEvidenceScopeAndPoints(t *testing.T) {
 		{"different territories", point("HK", "", "Central", 22, 114), point("MO", "", "Central", 22, 113), "", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			l := resolveEvidence([]Location{tt.a, tt.b})
+			l, _ := resolveEvidence([]observation{{tt.a, 1}, {tt.b, 1}})
 			if l.City != tt.city || (l.Latitude != nil) != tt.pin || (l.Longitude != nil) != tt.pin {
 				t.Errorf("result %+v", l)
 			}

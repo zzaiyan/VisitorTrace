@@ -33,14 +33,24 @@ func normalizeEvidence(l Location) Location {
 		l.City = ""
 	}
 	if cc == "CN" {
-		scope := territory(l.RegionCode)
+		scope, namedScope := territory(l.RegionCode), territory(l.RegionName)
+		if scope != "" && namedScope != "" && scope != namedScope {
+			return Location{CountryCode: cc}
+		}
 		if scope == "" {
-			scope = territory(l.RegionName)
+			scope = namedScope
 		}
 		if scope != "" {
 			l.CountryCode = scope
 			l.RegionCode = ""
 			l.RegionName = ""
+		}
+	}
+	if l.CountryCode == "HK" || l.CountryCode == "MO" {
+		for _, value := range []string{l.RegionCode, l.RegionName, l.City} {
+			if other := territory(value); other != "" && other != l.CountryCode {
+				return Location{CountryCode: l.CountryCode}
+			}
 		}
 	}
 	// Early records sometimes stored the full province in the code column.
@@ -100,6 +110,17 @@ func normalizeEvidence(l Location) Location {
 	} else if l.CountryCode == "HK" || l.CountryCode == "MO" || l.CountryCode == "TW" {
 		if a, known := cityAliasFor("CN", l.City); known && a.CountryCode != l.CountryCode {
 			l.City = ""
+		}
+	}
+	// Hong Kong and Macao may have a district or the SAR itself as
+	// subdivision. Only collapse it for the explicit, territory-wide city.
+	// Preserve all other localities and never infer a city from a region.
+	if (l.CountryCode == "HK" || l.CountryCode == "MO") && territory(l.City) == l.CountryCode {
+		l.RegionCode, l.RegionName = "", ""
+		if l.CountryCode == "HK" {
+			l.City = "Hong Kong"
+		} else {
+			l.City = "Macau"
 		}
 	}
 	if cityNameKey(l.City) == "" {
@@ -175,97 +196,231 @@ func GreatCircleDistanceKm(lat1, lon1, lat2, lon2 float64) float64 {
 	return 2 * earthRadiusKm * math.Asin(math.Sqrt(math.Min(1, a)))
 }
 
-// resolveEvidence receives one normalized observation per selected provider,
-// with the branch primary first. Missing fields abstain at that level.
-func resolveEvidence(sources []Location) Location {
-	primary := sources[0]
+// Each observation comes from a distinct provider. Country and province
+// boundaries use independent source counts. Weights only adjudicate cities.
+type observation struct {
+	Location
+	weight float64
+}
+
+func resolveEvidence(sources []observation) (Location, FallbackReason) {
+	primary := sources[0].Location
 	country := primary.CountryCode
+	countryKey := func(l Location) string { return l.CountryCode }
+	consensus, disputed := scopeMajority(sources, countryKey)
 	if country == "" {
-		country = majority(sources, func(l Location) string { return l.CountryCode })
+		country = consensus
 		if country == "" {
-			// A lone answer can supply a country, but a tie cannot.
-			for _, l := range sources {
-				if l.CountryCode == "" {
-					continue
-				}
-				if country != "" && country != l.CountryCode {
-					return Location{}
-				}
-				country = l.CountryCode
+			if disputed {
+				return Location{}, CountryConflict
 			}
-			return Location{CountryCode: country}
+			for _, l := range sources {
+				if l.CountryCode != "" {
+					return Location{CountryCode: l.CountryCode}, InsufficientEvidence
+				}
+			}
+			return Location{}, InsufficientEvidence
 		}
 	}
 	fallback := Location{CountryCode: country, CountryName: primary.CountryName}
-	var same []Location
-	conflict := false
-	for _, l := range sources {
-		if l.CountryCode == "" {
-			continue
+	// Keep mainland China and HK/MO/TW separate. District-level answers
+	// and differences in provider conventions must not move those boundaries.
+	if disputed && country != consensus {
+		if !territoryBoundary(country, consensus) {
+			if city, ok := scopeCorrection(sources, countryKey, consensus); ok {
+				return city, NoFallback
+			}
 		}
-		if l.CountryCode != country {
-			conflict = true
-			continue
-		}
-		same = append(same, l)
+		return fallback, CountryConflict
 	}
-	// An explicit province without a city constrains any proposed refinement.
-	region := regionKey(primary)
-	if primary.City != "" || region == "" {
-		region = majority(same, regionKey)
+	var same []observation
+	for _, l := range sources {
+		if l.CountryCode == country {
+			same = append(same, l)
+		}
+	}
+
+	region, regionDispute := scopeMajority(same, regionKey)
+	// Keep an explicit province if the primary supplied no city. Correct
+	// a different primary region only with strong, city-level corroboration.
+	anchor := regionKey(primary)
+	if anchor != "" && primary.City == "" {
+		fallback.RegionCode, fallback.RegionName = primary.RegionCode, primary.RegionName
+	}
+	if regionDispute && (region == "" || (anchor != "" && region != anchor)) {
+		if city, ok := scopeCorrection(same, regionKey, region); ok {
+			return city, NoFallback
+		}
+		return fallback, RegionConflict
+	}
+	if anchor != "" && primary.City == "" {
+		region = anchor
 	}
 	if region != "" {
 		for _, l := range same {
-			if regionKey(l) == region {
+			if regionKey(l.Location) == region {
 				fallback.RegionCode, fallback.RegionName = l.RegionCode, l.RegionName
 				break
 			}
 		}
 	}
-	winner := majority(same, cityKey)
-	var group []Location
-	for _, l := range same {
-		differentCity := l.City != "" && cityKey(l) != cityKey(primary)
-		differentRegion := regionKey(l) != "" && regionKey(primary) != "" && regionKey(l) != regionKey(primary)
-		if differentCity || differentRegion {
-			conflict = true
-		}
-		if winner != "" && cityKey(l) == winner {
-			group = append(group, l)
-		}
+
+	group, cityDispute := cityMajority(same, false)
+	if len(group) == 0 && region != "" && provinceBound(sources) == region {
+		group = boundedCity(same, region)
 	}
 	if len(group) > 0 {
 		city := group[0]
 		if region != "" && regionKey(city) != region {
-			return fallback
+			return fallback, RegionConflict
 		}
-		// Unknown CN locality strings may describe a district or a township.
-		if country == "CN" && primary.City == "" && ChineseCity(city.RegionCode, city.City) == "" {
-			return fallback
+		if country == "CN" && (primary.City == "" || cityKey(city) != cityKey(primary)) && ChineseCity(city.RegionCode, city.City) == "" {
+			return fallback, InsufficientEvidence
 		}
-		return consensusLocation(group)
+		return consensusLocation(group), NoFallback
 	}
-	if primary.City != "" && !conflict {
-		return primary
+	if regionDispute || (region != "" && primary.City != "" && regionKey(primary) != region) {
+		return fallback, RegionConflict
 	}
-	return fallback
+	if cityDispute {
+		return fallback, CityConflict
+	}
+	if disputed {
+		return fallback, CountryConflict
+	}
+	// One unchallenged primary remains usable. A lone alternate never
+	// supplies a missing city, however high its weight.
+	if primary.City != "" {
+		return primary, NoFallback
+	}
+	return fallback, InsufficientEvidence
 }
 
-// Require corroboration and a strict majority of non-empty observations.
-// A large weight from a single provider cannot manufacture agreement.
-func majority(sources []Location, key func(Location) string) string {
-	counts := map[string]int{}
+func territoryBoundary(a, b string) bool {
+	isChina := func(code string) bool { return code == "CN" || code == "HK" || code == "MO" || code == "TW" }
+	return isChina(a) && isChina(b)
+}
+
+// Missing fields abstain at that level. A disputed scope must be supported
+// by more than half of the sources that identify a scope.
+func scopeMajority(sources []observation, key func(Location) string) (string, bool) {
+	counts := make(map[string]int)
 	total := 0
 	for _, l := range sources {
-		if k := key(l); k != "" {
+		if k := key(l.Location); k != "" {
 			counts[k]++
 			total++
 		}
 	}
 	for k, n := range counts {
 		if n >= 2 && 2*n > total {
-			return k
+			return k, len(counts) > 1
 		}
 	}
-	return ""
+	return "", len(counts) > 1
+}
+
+// City votes are grouped by country, subdivision and city. A close split
+// should not be decided by iteration order or by a single heavy vote.
+type cityBallot struct {
+	group  []Location
+	weight float64
+}
+
+const voteEpsilon = 1e-9
+
+// A scope correction requires stronger support than a vote inside one scope.
+func cityMajority(sources []observation, correctingScope bool) ([]Location, bool) {
+	votes := make(map[string]cityBallot)
+	var total float64
+	count := 0
+	for _, s := range sources {
+		k := cityKey(s.Location)
+		if k == "" {
+			continue
+		}
+		v := votes[k]
+		v.group = append(v.group, s.Location)
+		v.weight += s.weight
+		votes[k] = v
+		total += s.weight
+		count++
+	}
+	var best cityBallot
+	for _, v := range votes {
+		if v.weight > best.weight {
+			best = v
+		}
+	}
+	if correctingScope && (len(best.group) < 3 || 2*len(best.group) <= count || 2*best.weight <= total+voteEpsilon) {
+		return nil, len(votes) > 1
+	}
+	if len(best.group) < 2 {
+		return nil, len(votes) > 1
+	}
+	if 2*best.weight > total+voteEpsilon {
+		return best.group, len(votes) > 1
+	}
+
+	// A fragmented field can hide a clear plurality. Require a unique lead
+	// by count, at least 40% of the weight and a 50% lead over every rival.
+	if len(best.group) >= 3 && best.weight+voteEpsilon >= 0.4*total {
+		winner := cityKey(best.group[0])
+		for k, rival := range votes {
+			if k != winner && (len(rival.group) >= len(best.group) || best.weight+voteEpsilon < 1.5*rival.weight) {
+				return nil, true
+			}
+		}
+		return best.group, true
+	}
+	return nil, len(votes) > 1
+}
+
+// Reversing a primary's scope needs an outright majority, never a plurality.
+// Count every city, even those across the disputed boundary. Do not use
+// a province-only observation as support for a particular city.
+func scopeCorrection(sources []observation, scope func(Location) string, target string) (Location, bool) {
+	if target == "" {
+		return Location{}, false
+	}
+	group, _ := cityMajority(sources, true)
+	if len(group) == 0 || scope(group[0]) != target {
+		return Location{}, false
+	}
+	city := group[0]
+	if city.CountryCode == "CN" && ChineseCity(city.RegionCode, city.City) == "" {
+		return Location{}, false
+	}
+	return consensusLocation(group), true
+}
+
+// Only the designated primaries may establish a joint province constraint.
+func provinceBound(sources []observation) string {
+	if len(sources) < 2 {
+		return ""
+	}
+	a, b := sources[0].Location, sources[1].Location
+	if a.City != "" || b.City != "" || a.CountryCode == "" || a.CountryCode != b.CountryCode || regionKey(a) != regionKey(b) {
+		return ""
+	}
+	return regionKey(a)
+}
+
+// A matching pair of province-only answers permits refinement by two
+// unanimous local city answers, even if outside votes are fragmented.
+func boundedCity(sources []observation, region string) []Location {
+	var group []Location
+	for _, s := range sources {
+		if s.City == "" || regionKey(s.Location) != region {
+			continue
+		}
+		if len(group) > 0 && cityKey(s.Location) != cityKey(group[0]) {
+			return nil
+		}
+		group = append(group, s.Location)
+	}
+	if len(group) < 2 {
+		return nil
+	}
+	return group
 }
