@@ -52,15 +52,19 @@ func (s *Server) geoIPAttributions() []geoip.Attribution {
 	return attributions
 }
 
+func geoProviderLabels(lang string) map[string]string {
+	return map[string]string{
+		"dbip": "DB-IP City Lite", "ip2location": "IP2Location LITE", "maxmind": "MaxMind GeoLite2",
+		"ip2region": "ip2region", "tencent": translate(lang, "geoip_provider_tencent"), "amap": translate(lang, "geoip_provider_amap"), "ipinfo": "IPinfo", "bigdatacloud": "BigDataCloud",
+	}
+}
+
 func (s *Server) geoIPDatasetStatuses(cfg config.Config, tasks []operations.TaskStatus, now time.Time, lang string) []geoIPDatasetStatus {
 	taskByName := make(map[string]operations.TaskStatus, len(tasks))
 	for _, task := range tasks {
 		taskByName[task.Operation] = task
 	}
-	labels := map[string]string{
-		"dbip": "DB-IP City Lite", "ip2location": "IP2Location LITE", "maxmind": "MaxMind GeoLite2",
-		"ip2region": "ip2region", "tencent": translate(lang, "geoip_provider_tencent"), "amap": translate(lang, "geoip_provider_amap"), "ipinfo": "IPinfo", "bigdatacloud": "BigDataCloud",
-	}
+	labels := geoProviderLabels(lang)
 	roles := map[string]map[string]string{
 		"zh-CN": {"basic": "主库", "domestic_a": "国内主库 A", "domestic_b": "国内主库 B", "foreign_a": "国外主库 A", "foreign_b": "国外主库 B", "backup": "备用库"},
 		"en":    {"basic": "Primary", "domestic_a": "Domestic primary A", "domestic_b": "Domestic primary B", "foreign_a": "Foreign primary A", "foreign_b": "Foreign primary B", "backup": "Backup"},

@@ -49,7 +49,7 @@ func locationFromIP2Region(value string) Location {
 			CountryCode: strings.ToUpper(code),
 			CountryName: country,
 			RegionName:  province,
-			City:        ip2RegionCity(city),
+			City:        TrimCitySuffix(city),
 		}
 	}
 	// Legacy format: country|area|province|city|ISP.
@@ -57,7 +57,7 @@ func locationFromIP2Region(value string) Location {
 		CountryCode: ip2RegionCountryCode(country),
 		CountryName: country,
 		RegionName:  get(2),
-		City:        ip2RegionCity(get(3)),
+		City:        TrimCitySuffix(get(3)),
 	}
 }
 
@@ -81,13 +81,6 @@ func ip2RegionCountryCode(country string) string {
 		return code
 	}
 	return ""
-}
-
-func ip2RegionCity(city string) string {
-	if city == "" {
-		return ""
-	}
-	return strings.TrimSuffix(city, "市")
 }
 
 // ip2RegionCountryCodes covers the country names that appear in the free

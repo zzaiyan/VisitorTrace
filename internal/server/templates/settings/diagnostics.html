@@ -1,0 +1,58 @@
+{{define "geoip-diagnostics"}}
+<details class="ops-details geo-diagnostics">
+  <summary>
+    {{template "icon-pin"}}
+    <span>{{t "diag_title"}}</span>
+    {{if .Total}}
+      <span class="diag-coverage">{{t "diag_coverage"}} <strong>{{printf "%.1f" .Coverage}}%</strong></span>
+    {{end}}
+    {{template "icon-down"}}
+  </summary>
+  <div class="operations-band">
+    <p class="diag-note">{{t "started_at"}} <time datetime="{{formatUTC .Started}}">{{opsTime .Started}}</time> · {{t "diag_scope"}}</p>
+    {{if .Total}}
+    <dl class="diag-counts">
+      <div><dt>{{t "diag_lookups"}}</dt><dd>{{.Total}}</dd></div>
+      <div><dt>{{t "diag_city"}}</dt><dd>{{.Cities}}</dd></div>
+      <div><dt>{{t "diag_region"}}</dt><dd>{{.Regions}}</dd></div>
+      <div><dt>{{t "diag_country"}}</dt><dd>{{.Countries}}</dd></div>
+      <div><dt>{{t "unknown"}}</dt><dd>{{.Unknown}}</dd></div>
+    </dl>
+    {{if .Fallbacks}}
+    <h3>{{t "diag_reasons"}} <span>{{.Fallbacks}}</span></h3>
+    <dl class="diag-reasons">
+      <div><dt>{{t "diag_insufficient"}}</dt><dd>{{.Insufficient}}</dd></div>
+      <div><dt>{{t "diag_cities"}}</dt><dd>{{.CityConflict}}</dd></div>
+      <div><dt>{{t "diag_regions"}}</dt><dd>{{.RegionConflict}}</dd></div>
+      <div><dt>{{t "diag_countries"}}</dt><dd>{{.CountryConflict}}</dd></div>
+    </dl>
+    {{end}}
+    <table aria-label="{{t "diag_source"}}">
+      <thead><tr>
+        <th scope="col">{{t "diag_source"}}</th><th scope="col">{{t "diag_count"}}</th>
+        <th scope="col">{{t "diag_hit"}}</th><th scope="col">{{t "diag_coarse"}}</th>
+        <th scope="col">{{t "diag_empty"}}</th><th scope="col">{{t "diag_timeout"}}</th>
+        <th scope="col">{{t "diag_failed"}}</th><th scope="col">{{t "diag_cached"}}</th>
+      </tr></thead>
+      <tbody>
+        {{range .Providers}}
+        <tr>
+          <th scope="row">{{.Label}}</th>
+          <td data-label="{{t "diag_count"}}">{{.Total}}</td>
+          <td data-label="{{t "diag_hit"}}">{{.Cities}}</td>
+          <td data-label="{{t "diag_coarse"}}">{{.Coarse}}</td>
+          <td data-label="{{t "diag_empty"}}">{{.Empty}}</td>
+          <td data-label="{{t "diag_timeout"}}">{{if .Online}}{{if .Timeouts}}<strong>{{.Timeouts}}</strong>{{else}}0{{end}}{{else}}—{{end}}</td>
+          <td data-label="{{t "diag_failed"}}">{{if .Online}}{{if .Failures}}<strong>{{.Failures}}</strong>{{else}}0{{end}}{{else}}—{{end}}</td>
+          <td data-label="{{t "diag_cached"}}">{{if .Online}}{{.Cached}}{{else}}—{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    <p class="diag-note">{{t "diag_help"}}</p>
+    {{else}}
+    <p class="diag-note">{{t "diag_waiting"}}</p>
+    {{end}}
+  </div>
+</details>
+{{end}}

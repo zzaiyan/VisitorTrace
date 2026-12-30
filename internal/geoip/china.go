@@ -48,3 +48,13 @@ func indexCityLabels() {
 
 // ChineseCity returns the local display label, if known, for a canonical CN city.
 func ChineseCity(region, city string) string { return chineseCities[region+"|"+city] }
+
+// TrimCitySuffix keeps the explicit city designation in 吉林市. Without it,
+// the province and city have the same label and must default to the province.
+func TrimCitySuffix(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "吉林市" {
+		return value
+	}
+	return strings.TrimSuffix(value, "市")
+}

@@ -175,6 +175,7 @@ type adminSettingsData struct {
 	MaxMindConfigured      bool
 	IP2LocationConfigured  bool
 	GeoIPDatasets          []geoIPDatasetStatus
+	GeoDiagnostics         geoDiagnosticsView
 	Backups                []backupservice.Archive
 }
 
@@ -508,6 +509,9 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 				data.TrackingUnavailable = false
 			}
 		}
+	}
+	if section == "geoip" {
+		data.GeoDiagnostics = s.geoDiagnosticsSnapshot(data.Lang)
 	}
 	data.GeoIPDatasets = s.geoIPDatasetStatuses(cfg, operationSnapshot.Tasks, time.Now(), data.Lang)
 	data.Flash = adminFlash(r)

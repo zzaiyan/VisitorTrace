@@ -1,4 +1,5 @@
 {{define "settings-geoip"}}
+{{template "geoip-diagnostics" .GeoDiagnostics}}
 <section class="section-block settings-configuration" id="configuration" data-geoip-settings>
   <div class="section-heading"><div><p class="eyebrow">GeoIP</p><h2>{{t "geoip_database"}}</h2><p class="subhead">{{t "settings_geoip_summary"}}</p></div></div>
   <form id="geoip-configuration-form" method="post" action="{{appPath "/admin/settings/geoip/configuration"}}" class="configuration-form" data-auth-level="password" data-auth-title="{{t "save_geoip_settings"}}" data-auth-message="{{t "save_settings_help"}}">

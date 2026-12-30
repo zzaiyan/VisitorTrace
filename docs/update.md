@@ -4,6 +4,15 @@
 
 This file records user-facing changes for each published VisitorTrace release.
 
+## 0.8.3 - 2026-12-30
+
+- Preserve Jingdezhen and Jilin City during name normalization, and recognize matching city-wide Hong Kong and Macao results across different district labels.
+- Precise mode reuses existing answers and local databases before consulting eligible online sources as needed. Additional enabled services may receive a visitor IP when both primaries lack a city. Each request has a two-second timeout and additional lookups share four seconds. Offline-only configurations stay offline.
+- Resolve competing cities with branch-specific weights and corroboration. Overriding a primary region or country requires stronger agreement. Ambiguous locations retain the supported geographic level.
+- Open **Administrator Settings → GeoIP → Geolocation diagnostics** for city coverage, fallback reasons, empty answers, timeouts, failures and cache hits by source. Diagnostics keep anonymous totals in memory since startup.
+
+Upgrading from 0.8.2 retains schema 13. Existing configuration and embeds continue to work. The upgrade does not reprocess historical visits.
+
 ## 0.8.2 - 2026-12-29
 
 - Map tooltips show the city first and the available province or state and country or region below. Duplicate levels are omitted. Small widgets use a compact tooltip.

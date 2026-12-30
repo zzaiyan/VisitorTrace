@@ -36,15 +36,15 @@ make build
 
 ## Install a Release
 
-GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.8.2` on AMD64:
+GitHub Releases provide versioned Linux executables that do not require a Go toolchain. Select `visitortrace-<version>-linux-amd64` or `visitortrace-<version>-linux-arm64` for the server architecture, download `checksums.txt` beside it, and verify it. For example, for version `0.8.3` on AMD64:
 
 ```sh
-grep ' visitortrace-0.8.2-linux-amd64$' checksums.txt | sha256sum -c -
-install -Dm700 visitortrace-0.8.2-linux-amd64 "$HOME/.local/bin/visitortrace"
+grep ' visitortrace-0.8.3-linux-amd64$' checksums.txt | sha256sum -c -
+install -Dm700 visitortrace-0.8.3-linux-amd64 "$HOME/.local/bin/visitortrace"
 "$HOME/.local/bin/visitortrace" version
 ```
 
-Replace `0.8.2` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
+Replace `0.8.3` with the downloaded release version and use the `linux-arm64` filename on an ARM64 server. Each Release also provides the GPL text and the corresponding source archive from the same tag. The release manifest carries an Ed25519 signature for the built-in updater; a manual installation should still check `checksums.txt` first. When using a release, substitute `$HOME/.local/bin/visitortrace` for `./bin/visitortrace` in the examples below.
 
 ## Initialize
 
@@ -303,7 +303,18 @@ When the tab or map becomes visible again after the map has been open for at lea
 
 The Basic GeoIP preset uses one provider. Recommended uses one primary per branch. Precise requires two primaries per branch and at least one backup for conflict voting. Supported online services and offline databases can be mixed in every preset. Each GeoIP status card shows the source type, credentials, and maintenance state. Online services receive visitor IPs needed for lookups.
 
-Precise checks country or territory, subdivision and city separately. If both primaries lack a city, it reuses existing answers and checks only selected offline sources. Filling a missing city requires agreement from at least two distinct providers and a strict majority of nonempty city answers within the same country or territory. A province-only primary constrains the result. In mainland China only cities on the built-in list with a matching province qualify for this refinement. Records fall back to subdivision, country or territory, then unknown. Cities without reliable coordinates can appear in rankings. Maps omit them, including when points for the winning city differ by more than 80 km.
+Precise first compares the two primaries. Matching cities and parent regions end the lookup. If both lack a city or the answers disagree, VisitorTrace reuses existing answers, checks the selected offline databases, then tries eligible online sources for the branch one at a time in configuration order. Additional enabled services may therefore receive the visitor IP. Each source is queried at most once per lookup. Each online request has a two-second timeout, and all additional requests share a four-second budget. An offline-only selection makes no geolocation requests.
+
+- **Normal decisions** keep an unopposed primary city. Filling a gap or resolving a dispute normally requires at least two distinct providers and more than half of the weight of valid city answers in that country or territory. Weights differ by branch. Missing fields abstain at their level.
+- **Two province-only primaries** that agree can narrow the search. At least two providers must agree on a city within that province with no competing local candidate. When there are out-of-province answers, the lookup first checks any remaining provider with at least as much weight as the strongest supporting source. It stops early once the evidence agrees.
+- **Split city votes** can produce a winner within a confirmed scope even without an absolute majority. A city must have at least three votes, more votes than any other city, at least 40% of the weight and at least 1.5 times the next highest weight.
+- **Changing the primary subdivision, country or territory** requires a majority of the sources that report that level. At least three providers must also agree on one city with an outright majority by both count and weight among valid city answers across the disputed boundary. This rule does not move results between mainland China, Hong Kong, Macao and Taiwan. For explicit city-wide Hong Kong or Macao answers, different district labels do not split the city vote.
+
+Filling or changing a mainland Chinese city requires a matching province and a city on the built-in list. Unresolved records fall back to subdivision, country or territory, then unknown. Only complete coordinate pairs from the winning city can supply map markers. If those points differ by more than 80 km, the city can still appear in rankings but has no marker.
+
+Open **Administrator Settings → GeoIP → Geolocation diagnostics** to see city coverage and the reasons for missing cities since startup. Each incoming visit that queries at least one provider counts once, even when several providers participate. Service tests and manual record refreshes are excluded. Coverage measures how often a city name was obtained. It cannot verify the visitor’s actual location.
+
+The source table counts normalized city answers, coarser answers, empty results, timeouts and other failures. Cache hits are included in both queries and outcomes and make no external request. Diagnostics keep only aggregate counters in memory, with no IPs, place names, request details or raw errors. Reload the page to update the counts. Restarting the service clears them.
 
 Online clients cache successful responses per IP in memory for 30 days, including empty answers. Request errors are not cached. Restarting clears the cache.
 
@@ -506,7 +517,7 @@ When a release binary has already been downloaded manually, use the repository s
 
 ```sh
 sudo ./scripts/update-systemd-binary.sh \
-  --binary ./visitortrace-0.8.2-linux-amd64 \
+  --binary ./visitortrace-0.8.3-linux-amd64 \
   --checksum-file ./checksums.txt
 ```
 

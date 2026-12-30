@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/netip"
 	"strings"
-	"time"
 )
 
 // OnlineLookup is the minimal query interface online GeoIP clients satisfy.
@@ -12,7 +11,7 @@ type OnlineLookup interface {
 	Lookup(context.Context, netip.Addr) (Location, error)
 }
 
-// ChainBackend is one queryable backend with branch eligibility weights.
+// ChainBackend is one queryable backend with branch-specific city weights.
 // A positive weight enables a source for that branch. Each enabled source
 // contributes at most one observation to a decision.
 type ChainBackend struct {
@@ -23,26 +22,10 @@ type ChainBackend struct {
 	ForeignWeight  float64
 }
 
-func (b *ChainBackend) lookup(ctx context.Context, address netip.Addr) Location {
-	if b.Online != nil {
-		lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		location, err := b.Online.Lookup(lookupCtx, address)
-		if err == nil {
-			return location
-		}
-		return Location{}
-	}
-	if b.Offline != nil {
-		return b.Offline.Lookup(address)
-	}
-	return Location{}
-}
-
 // DefaultChainWeights retains the per-branch weights calibrated on the
 // 285-address cross-validation and the 13 authoritatively verified samples.
 // Domestic weights apply to the CN/HK/TW/MO branch; zero excludes a backend
-// from that branch entirely (for example Amap abroad).
+// from additional queries for that branch (for example Amap abroad).
 func DefaultChainWeights(name string) (domestic, foreign float64) {
 	switch name {
 	case "ipinfo":
@@ -174,21 +157,29 @@ func (c *Chain) routeDomestic(domestic, foreign Location) bool {
 // Lookup resolves one address through the selected branch and, where
 // configured, cross-checks it against a second primary.
 func (c *Chain) Lookup(ctx context.Context, address netip.Addr) Location {
+	return c.LookupWithReport(ctx, address, nil)
+}
+
+// LookupWithReport runs the same lookup and optionally records its outcomes.
+func (c *Chain) LookupWithReport(ctx context.Context, address netip.Addr, report *LookupReport) Location {
+	if report != nil {
+		*report = LookupReport{Sources: report.Sources[:0]}
+	}
 	// A timeout or miss is also a result for this lookup. Never send the same
 	// address to a backend twice while routing, cross-checking and voting.
 	answers := make(map[string]Location)
-	query := func(name string) Location {
+	query := func(ctx context.Context, name string) Location {
 		if l, ok := answers[name]; ok {
 			return l
 		}
 		var l Location
 		if b := c.backend(name); b != nil && (b.Online == nil || ctx.Err() == nil) {
-			l = b.lookup(ctx, address)
+			l = b.Lookup(ctx, address, report)
 		}
 		answers[name] = l
 		return l
 	}
-	foreign := query(c.foreignID)
+	foreign := query(ctx, c.foreignID)
 	single := c.crossConfigured && c.domesticCrossID == "" && c.foreignCrossID == ""
 	if single {
 		switch NormalizeCountryCode(foreign.CountryCode) {
@@ -197,14 +188,14 @@ func (c *Chain) Lookup(ctx context.Context, address netip.Addr) Location {
 			return PostprocessLocation(foreign)
 		}
 	}
-	local := query(c.domesticID)
+	local := query(ctx, c.domesticID)
 	domestic := c.routeDomestic(local, foreign)
 	primaryID, crossID := c.foreignID, c.foreignCrossID
 	other := local
 	if domestic {
 		primaryID, crossID, other = c.domesticID, c.domesticCrossID, foreign
 	}
-	rawPrimary := query(primaryID)
+	rawPrimary := query(ctx, primaryID)
 	primary := normalizeEvidence(rawPrimary)
 	if single {
 		if primary.CountryCode == "" {
@@ -220,34 +211,105 @@ func (c *Chain) Lookup(ctx context.Context, address netip.Addr) Location {
 			}
 		}
 	}
-	rawCross := query(crossID)
+	rawCross := query(ctx, crossID)
 	cross := normalizeEvidence(rawCross)
 	if crossID != primaryID && primary.City != "" && cityKey(primary) == cityKey(cross) {
 		return storageLocation(consensusLocation([]Location{primary, cross}))
 	}
 
-	// Both city fields missing used to end the search. Reuse routing results
-	// and consult selected offline sources, without sending any new online queries.
-	// Never expand the online audience on a newly detected scope mismatch.
-	primaryCity := NormalizeCityForCountry(rawPrimary.CountryCode, rawPrimary.City)
-	crossCity := NormalizeCityForCountry(rawCross.CountryCode, rawCross.City)
-	allowOnline := (primary.City != "" || cross.City != "") && primaryCity != crossCity
-	sources := []Location{primary}
+	// Use all eligible local databases and routing answers before making
+	// additional network requests. Keep the configured order for online sources.
+	vote := func(id string, l Location) observation {
+		w := 1.0
+		if b := c.backend(id); b != nil && b.weight(domestic) > 0 {
+			w = b.weight(domestic)
+		}
+		return observation{l, w}
+	}
+	// Preserve both primary slots even when the cross-check is absent.
+	// A backup must never count as a second primary.
+	sources := []observation{vote(primaryID, primary), {}}
 	if crossID != primaryID {
-		sources = append(sources, cross)
+		sources[1] = vote(crossID, cross)
 	}
 	seen := map[string]bool{primaryID: true, crossID: true}
+	var pending []*ChainBackend
 	for _, b := range c.backends {
 		if seen[b.Name] || b.weight(domestic) <= 0 {
 			continue
 		}
 		seen[b.Name] = true
-		if _, asked := answers[b.Name]; !asked && !allowOnline && b.Online != nil {
+		if _, asked := answers[b.Name]; !asked && b.Online != nil {
+			pending = append(pending, b)
 			continue
 		}
-		sources = append(sources, normalizeEvidence(query(b.Name)))
+		sources = append(sources, observation{normalizeEvidence(query(ctx, b.Name)), b.weight(domestic)})
 	}
-	return storageLocation(resolveEvidence(sources))
+
+	location, reason := resolveEvidence(sources)
+	for i, b := range pending {
+		if ctx.Err() != nil || enoughEvidence(location, sources, pending[i:], domestic) {
+			break
+		}
+		if i == 0 {
+			// Bound the entire backup stage to two full timeout windows.
+			// Fast lookups can use all remaining providers within this budget.
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, 2*onlineTimeout)
+			defer cancel()
+		}
+		sources = append(sources, observation{normalizeEvidence(query(ctx, b.Name)), b.weight(domestic)})
+		location, reason = resolveEvidence(sources)
+	}
+	if report != nil {
+		report.Fallback = reason
+	}
+	return storageLocation(location)
+}
+
+// A provisional winner may lose the next vote. Stop early on agreement,
+// or on a bounded city only once the strongest remaining provider has
+// less weight than a source supporting that city.
+func enoughEvidence(city Location, sources []observation, pending []*ChainBackend, domestic bool) bool {
+	if city.City == "" {
+		return false
+	}
+	bound := provinceBound(sources)
+	region, key := regionKey(city), cityKey(city)
+	support := 0
+	var strongest float64
+	outside := false
+	for _, s := range sources {
+		if s.CountryCode == "" {
+			continue
+		}
+		if s.CountryCode != city.CountryCode {
+			return false
+		}
+		if k := regionKey(s.Location); k != "" && k != region {
+			if bound == "" || bound != region {
+				return false
+			}
+			outside = true
+			continue
+		}
+		if s.City == "" {
+			continue
+		}
+		if cityKey(s.Location) != key {
+			return false
+		}
+		support++
+		strongest = max(strongest, s.weight)
+	}
+	if outside {
+		for _, b := range pending {
+			if b.weight(domestic) >= strongest {
+				return false
+			}
+		}
+	}
+	return support >= 2
 }
 
 func (b *ChainBackend) weight(domestic bool) float64 {
